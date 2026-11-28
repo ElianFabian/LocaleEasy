@@ -22,7 +22,7 @@ dependencies {
 }
 ```
 
-For the optional Gradle integration, add the Plugin Portal to `pluginManagement.repositories`. Use plugin `io.github.elianfabian.localeeasy` version `0.2.0` with runtime `0.2.0` once the plugin is listed. Earlier plugin versions can generate calls to WebView hooks removed in this release. The plugin is tested with AGP 9.2.1. See the [Gradle integration options](docs/locale-preference-api.md#optional-gradle-integration).
+For the optional Gradle integration, add the Plugin Portal to `pluginManagement.repositories`. Use plugin `io.github.elianfabian.localeeasy` version `0.2.1` with runtime `0.2.0` once the plugin is listed. Plugin versions below `0.2.0` can generate calls to WebView hooks removed from the runtime. The plugin is tested with AGP 9.2.1. [Gradle integration options](docs/locale-preference-api.md#optional-gradle-integration)
 
 ## Try it in this checkout
 
@@ -160,4 +160,4 @@ Use `setSelectedAndroidAppLocale(locale)` for one language or `setSelectedAndroi
 
 ## Publish the Gradle plugin
 
-Set `GRADLE_PUBLISH_KEY` and `GRADLE_PUBLISH_SECRET` in the repository's Actions secrets. Tag the plugin release with a tag such as `plugin-0.2.0`, then run the Publish Gradle plugin workflow from `main` and enter `0.2.0`. The workflow checks that the tag matches the plugin version, runs the plugin tests and submits the plugin to the Portal. [Actions secrets](https://github.com/ElianFabian/LocaleEasy/settings/secrets/actions) · [Publish Gradle plugin](https://github.com/ElianFabian/LocaleEasy/actions/workflows/publish-plugin.yml)
+Set `GRADLE_PUBLISH_KEY` and `GRADLE_PUBLISH_SECRET` in the repository's Actions secrets. Tag the plugin release with a tag such as `plugin-0.2.1`, then run the Publish Gradle plugin workflow from `main` and enter `0.2.1`. The workflow checks that the tag matches the plugin version, runs the plugin tests and submits the plugin to the Portal. [Actions secrets](https://github.com/ElianFabian/LocaleEasy/settings/secrets/actions) · [Publish Gradle plugin](https://github.com/ElianFabian/LocaleEasy/actions/workflows/publish-plugin.yml)

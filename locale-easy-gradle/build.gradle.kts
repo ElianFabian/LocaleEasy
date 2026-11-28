@@ -1,5 +1,8 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
 	id("com.gradle.plugin-publish") version "2.2.1"
+	id("org.jetbrains.kotlin.jvm") version "2.2.10"
 }
 
 group = "io.github.elianfabian.localeeasy"
@@ -8,6 +11,10 @@ version = libs.versions.localeEasyPlugin.get()
 java {
 	sourceCompatibility = JavaVersion.VERSION_17
 	targetCompatibility = JavaVersion.VERSION_17
+}
+
+kotlin {
+	compilerOptions.jvmTarget.set(JvmTarget.JVM_17)
 }
 
 dependencies {
