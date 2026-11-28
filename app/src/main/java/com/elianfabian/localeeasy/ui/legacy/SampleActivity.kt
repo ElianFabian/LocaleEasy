@@ -28,7 +28,7 @@ open class SampleActivity : BaseSampleActivity() {
 		ViewCompat.requestApplyInsets(binding.root)
 
 		setSupportActionBar(binding.toolbar)
-		
+
 		val level = intent.getIntExtra("level", 1)
 		setTitle(if (level == 1) R.string.activity_title_1 else R.string.activity_title_2)
 

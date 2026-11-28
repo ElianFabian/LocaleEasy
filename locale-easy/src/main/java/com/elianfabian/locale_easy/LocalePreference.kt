@@ -3,18 +3,33 @@ package com.elianfabian.locale_easy
 import java.util.Collections
 import java.util.Locale
 
-/** The user's language selection, independently of the current Android configuration. */
+/**
+ * The user's language choice. Read [LocaleEasy.effectiveLocaleList] to see how it resolves.
+ *
+ * @see LocaleEasy.preference
+ * @see LocaleEasy.setPreference
+ */
 public sealed interface LocalePreference {
 
-	/** Follow system languages, including subsequent changes to them. */
+	/**
+	 * Follow device languages, including subsequent changes. A configured catalog can
+	 * filter the list and provide a fallback.
+	 *
+	 * @see followSystem
+	 * @see LocaleEasy.localeCatalog
+	 */
 	public data object FollowSystem : LocalePreference
 
 	/**
-	 * Prefer [locales] in the supplied order. The list must contain at least one locale
-	 * with a language; use [FollowSystem] instead of an empty list.
-	 * Treat [locales] as immutable, including when using [copy]. LocaleEasy makes an
-	 * immutable copy when applying the preference so later input mutations cannot change its state.
-	 * Repeated locales are ignored after their first occurrence.
+	 * Prefer [locales] in the supplied order. Treat the input list as immutable. The
+	 * constructor and [copy] retain it. When LocaleEasy applies the preference, it takes
+	 * an immutable copy and keeps the first occurrence of each locale.
+	 *
+	 * @throws IllegalArgumentException if the list is empty or contains a locale that
+	 * lacks a language or cannot round-trip as a BCP 47 tag.
+	 *
+	 * @see FollowSystem
+	 * @see setAppLocaleList
 	 */
 	public data class AppLocales(public val locales: List<Locale>) : LocalePreference {
 

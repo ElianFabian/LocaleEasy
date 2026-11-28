@@ -5,22 +5,22 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebViewClient
-import androidx.fragment.app.DialogFragment
-import androidx.fragment.app.activityViewModels
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.fragment.app.DialogFragment
+import androidx.fragment.app.activityViewModels
 import com.elianfabian.locale_easy.LocaleEasy
-import com.elianfabian.localeeasy.ui.settings.LocaleSettingsViewModel
 import com.elianfabian.localeeasy.databinding.FragmentWebviewBinding
 import com.elianfabian.localeeasy.ui.settings.LocaleSettingsSheet
+import com.elianfabian.localeeasy.ui.settings.LocaleSettingsViewModel
 import com.elianfabian.localeeasy.ui.theme.LocaleEasyTheme
 
 class WebViewFragment : DialogFragment() {
 	private val viewModel: LocaleSettingsViewModel by activityViewModels()
 	private var _binding: FragmentWebviewBinding? = null
 	private val binding get() = _binding!!
-	
+
 	private var showSettings by mutableStateOf(false)
 
 	override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {

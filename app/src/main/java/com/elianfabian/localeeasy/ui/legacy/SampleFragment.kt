@@ -4,15 +4,15 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.fragment.app.DialogFragment
-import androidx.fragment.app.activityViewModels
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.elianfabian.localeeasy.ui.settings.LocaleSettingsViewModel
+import androidx.fragment.app.DialogFragment
+import androidx.fragment.app.activityViewModels
 import com.elianfabian.localeeasy.R
 import com.elianfabian.localeeasy.databinding.FragmentSampleBinding
 import com.elianfabian.localeeasy.ui.settings.LocaleSettingsSheet
+import com.elianfabian.localeeasy.ui.settings.LocaleSettingsViewModel
 import com.elianfabian.localeeasy.ui.theme.LocaleEasyTheme
 import java.text.DateFormat
 import java.util.Date
@@ -21,7 +21,7 @@ class SampleFragment : DialogFragment() {
 	private val viewModel: LocaleSettingsViewModel by activityViewModels()
 	private var _binding: FragmentSampleBinding? = null
 	private val binding get() = _binding!!
-	
+
 	private var showSettings by mutableStateOf(false)
 
 	override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {

@@ -12,13 +12,13 @@ import android.view.ViewGroup
 import android.webkit.WebView
 import org.xmlpull.v1.XmlPullParser
 
-// The Gradle plugin inserts this call after a WebView constructor returns.
-@PublishedApi
-internal fun repairAfterWebViewCreation() {
-	LocaleEasy.repairAfterLayoutInflation()
-}
-
-// The four inflate overloads are entry points for calls redirected by the Gradle plugin.
+/**
+ * Entry point for the Gradle plugin's layout inflation rewrite. The overloads forward the
+ * original resource or parser, root, and attachment behavior to [LayoutInflater].
+ *
+ * On the main thread from API 24 onward, they use a clone with the same context and a
+ * [WebViewRepairFactory]. Other calls use the original inflater.
+ */
 @Suppress("Unused")
 @PublishedApi
 internal fun inflate(inflater: LayoutInflater, resource: Int, root: ViewGroup?): View =
@@ -49,6 +49,11 @@ private fun withWebViewRepair(inflater: LayoutInflater): LayoutInflater {
 	return clone
 }
 
+/**
+ * Handles XML tags for WebView and its subclasses. Gives the existing public factory the
+ * first chance to create the view. Repairs application resources as soon as a WebView
+ * exists, so subsequent views in the layout can read localized resources.
+ */
 private class WebViewRepairFactory(
 	private val existingFactory: LayoutInflater.Factory?,
 	private val existingFactory2: LayoutInflater.Factory2?,
@@ -62,12 +67,14 @@ private class WebViewRepairFactory(
 			else -> factory.onCreateView(parent, name, context, attrs)
 		} ?: if (filter?.onLoadClass(webViewClass) == false) {
 			return null
-		} else if (webViewClass == WebView::class.java) {
+		}
+		else if (webViewClass == WebView::class.java) {
 			WebView(context, attrs)
-		} else {
+		}
+		else {
 			webViewClass.getConstructor(Context::class.java, AttributeSet::class.java).newInstance(context, attrs)
 		}
-		if (view is WebView) repairAfterWebViewCreation()
+		if (view is WebView) LocaleEasy.fixWebViewLocale()
 		return view
 	}
 
@@ -79,7 +86,8 @@ private class WebViewRepairFactory(
 		if ('.' !in name) return null
 		val type = try {
 			Class.forName(name, false, context.classLoader)
-		} catch (_: ClassNotFoundException) {
+		}
+		catch (_: ClassNotFoundException) {
 			return null
 		}
 		return if (WebView::class.java.isAssignableFrom(type)) type.asSubclass(WebView::class.java) else null

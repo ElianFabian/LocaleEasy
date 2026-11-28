@@ -8,6 +8,9 @@ plugins {
 }
 
 val webViewFallbacks = providers.gradleProperty("sampleWebViewFallbacks").map(String::toBooleanStrict).orElse(false)
+val androidLocaleSync = providers.gradleProperty("sampleAndroidLocaleSync").map(String::toBooleanStrict).orElse(false)
+val unqualifiedLocale = providers.fileContents(layout.projectDirectory.file("src/main/res/resources.properties"))
+	.asText.map { content -> content.lineSequence().first { it.startsWith("unqualifiedResLocale=") }.substringAfter('=') }
 
 localeEasyLocales {
 	generateFallbackCatalog.set(true)
@@ -32,8 +35,13 @@ android {
 		targetSdk = 36
 		versionCode = 1
 		versionName = "1.0"
+		manifestPlaceholders["sampleAndroidLocaleSync"] = androidLocaleSync.get().toString()
 
 		testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+	}
+
+	androidResources {
+		generateLocaleConfig = true
 	}
 
 	buildTypes {
@@ -58,15 +66,28 @@ androidComponents.onVariants { variant ->
 		"WEB_VIEW_FALLBACKS",
 		webViewFallbacks.map { BuildConfigField("boolean", it.toString(), null) },
 	)
+	requireNotNull(variant.buildConfigFields).put(
+		"ANDROID_LOCALE_SYNC",
+		androidLocaleSync.map { BuildConfigField("boolean", it.toString(), null) },
+	)
 	val localeQualifier = Regex(
 		"""^values-(?:mcc\d{3}-)?(?:mnc\d{1,3}-)?(b\+[a-z0-9+]+|(?!car(?:-|$))[a-z]{2,3}(?:-r[a-z]{2})?)(?:-|$)""",
 		RegexOption.IGNORE_CASE,
 	)
-	val tags = requireNotNull(variant.sources.res).static.map { layers ->
+	val stringsResources = requireNotNull(variant.sources.res).static.map { layers ->
 		val roots = layers.flatten().map { it.asFile }
-		val localized = roots.flatMap { it.listFiles().orEmpty().toList() }
+		roots.flatMap { it.listFiles().orEmpty().toList() }
 			.filter { it.resolve("strings.xml").isFile }
-			.mapNotNull { localeQualifier.find(it.name)?.groupValues?.get(1) }
+			.map { it.name }
+	}
+	val localizedQualifiers = stringsResources.map { directories ->
+		directories.mapNotNull { localeQualifier.find(it)?.groupValues?.get(1) }.distinct()
+	}
+	// Keep dependency-only translations out of the sample's Android Settings picker.
+	variant.androidResources.localeFilters.add(unqualifiedLocale)
+	variant.androidResources.localeFilters.addAll(localizedQualifiers)
+	val tags = stringsResources.zip(localizedQualifiers) { directories, qualifiers ->
+		val localized = qualifiers
 			.map { qualifier ->
 				val tag = qualifier.lowercase(Locale.ROOT)
 				Locale.forLanguageTag(
@@ -76,7 +97,7 @@ androidComponents.onVariants { variant ->
 			.filter { it != "und" }
 			.toSortedSet()
 		val entries = buildList {
-			if (roots.any { it.resolve("values/strings.xml").isFile }) add("BuildConfig.DEFAULT_LANGUAGE")
+			if ("values" in directories) add("BuildConfig.DEFAULT_LANGUAGE")
 			localized.forEach { add("\"$it\"") }
 		}
 		BuildConfigField("String[]", entries.joinToString(", ", "new String[] {", "}"), null)

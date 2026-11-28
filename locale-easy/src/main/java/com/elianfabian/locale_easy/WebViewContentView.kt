@@ -24,7 +24,8 @@ internal fun setContentView(activity: Activity, resource: Int) {
 	// A merge layout needs the window's real container and immediate attachment.
 	if (isMerge) {
 		activity.setContentView(resource)
-	} else {
+	}
+	else {
 		activity.setContentView(inflate(activity.layoutInflater, resource, null, false))
 	}
 }

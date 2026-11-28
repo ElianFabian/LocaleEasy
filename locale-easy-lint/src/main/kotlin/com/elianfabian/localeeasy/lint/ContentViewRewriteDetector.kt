@@ -13,20 +13,24 @@ import com.intellij.psi.PsiClassType
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiTypes
 import com.intellij.psi.util.ClassUtil
-import java.util.Base64
 import org.jetbrains.uast.UCallExpression
 import org.jetbrains.uast.UClass
 import org.jetbrains.uast.ULambdaExpression
 import org.jetbrains.uast.UMethod
 import org.jetbrains.uast.USuperExpression
+import java.util.Base64
 
 class ContentViewRewriteDetector : Detector(), SourceCodeScanner {
 	override fun getApplicableMethodNames() = listOf("setContentView")
 
 	override fun visitMethodCall(context: JavaContext, node: UCallExpression, method: PsiMethod) {
-		if (context.isTestSource) return
+		if (context.isTestSource) {
+			return
+		}
 		val activity = activityForRewrite(context, node, method) ?: return
-		if (ClassUtil.getJVMClassName(activity) !in contentViewActivities(buildConfig(context), ACTIVITIES_FIELD)) return
+		if (ClassUtil.getJVMClassName(activity) !in contentViewActivities(buildConfig(context), ACTIVITIES_FIELD)) {
+			return
+		}
 
 		val reason = "On API 24+, creating a WebView can change the app's resource locales, causing later views " +
 			"in the same layout to load text in the wrong language. LocaleEasy restores the locales after " +
@@ -34,7 +38,8 @@ class ContentViewRewriteDetector : Detector(), SourceCodeScanner {
 		val rewrite = if (context.evaluator.extendsClass(activity, APP_COMPAT, false)) {
 			"LocaleEasy keeps `setContentView(id)` and replaces AppCompat's `inflate(id, contentParent)` " +
 				"with `inflateAppCompatContent(inflater, id, contentParent)`, preserving the content parent."
-		} else {
+		}
+		else {
 			"For ordinary layouts, LocaleEasy replaces `setContentView(id)` with instrumented " +
 				"`inflate(id, null, false)` followed by `setContentView(view)`. Root layout parameters can " +
 				"change. Layouts with `<merge>` keep the original call."
@@ -50,17 +55,23 @@ class ContentViewRewriteDetector : Detector(), SourceCodeScanner {
 			"`showInstrumentationHints.set(false)` in `localeEasyLocales`."
 
 		internal fun activityForRewrite(context: JavaContext, node: UCallExpression, method: PsiMethod): PsiClass? {
-			if (node.receiver is USuperExpression || !method.takes("int")) return null
+			if (node.receiver is USuperExpression || !method.takes("int")) {
+				return null
+			}
 			val receiver = (node.receiverType as? PsiClassType)?.resolve() ?: method.containingClass
 			if (!isActivity(context, receiver)) return null
 
 			var enclosing = node.uastParent
 			while (enclosing != null && enclosing !is UMethod) {
-				if (enclosing is ULambdaExpression || enclosing is UClass) return null
+				if (enclosing is ULambdaExpression || enclosing is UClass) {
+					return null
+				}
 				enclosing = enclosing.uastParent
 			}
 			val onCreate = enclosing?.javaPsi ?: return null
-			if (onCreate.name != "onCreate" || !onCreate.takes("android.os.Bundle")) return null
+			if (onCreate.name != "onCreate" || !onCreate.takes("android.os.Bundle")) {
+				return null
+			}
 			return onCreate.containingClass?.takeIf { isActivity(context, it) }
 		}
 
@@ -68,7 +79,8 @@ class ContentViewRewriteDetector : Detector(), SourceCodeScanner {
 			val encoded = config?.findFieldByName(field, false)?.computeConstantValue() as? String ?: return emptyList()
 			return try {
 				Base64.getDecoder().decode(encoded).toString(Charsets.UTF_8).split('\n')
-			} catch (_: IllegalArgumentException) {
+			}
+			catch (_: IllegalArgumentException) {
 				emptyList()
 			}
 		}

@@ -1,1 +1,3 @@
-<resources><string name="locale_easy_fixture_label">Serbian Latin fixture</string></resources>
+<resources>
+    <string name="locale_easy_fixture_label">Serbian Latin fixture</string>
+</resources>

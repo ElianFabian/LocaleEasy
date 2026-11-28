@@ -6,12 +6,19 @@ import org.xmlpull.v1.XmlPullParser
 import java.util.Collections
 import java.util.Locale
 
-/** The languages declared by the app's generated resource catalog. */
+/**
+ * The languages declared by the app's generated or manually supplied resource catalog.
+ * LocaleEasy uses this catalog to resolve device languages in follow-system mode.
+ *
+ * @see LocaleEasy.localeCatalog
+ * @see LocaleEasy.androidSupportedLocaleList
+ */
 public class LocaleCatalog internal constructor(
-	/** Language of the unqualified resources, if the app declares a catalog. */
+	/** The declared language of unqualified resources, or null when there is no usable catalog. */
 	public val defaultLocale: Locale?,
 	supportedLocales: List<Locale>,
 ) {
+	/** The distinct declared locales with [defaultLocale] first, or an empty list without a catalog. */
 	public val supportedLocales: List<Locale> =
 		Collections.unmodifiableList((listOfNotNull(defaultLocale) + supportedLocales).distinct())
 

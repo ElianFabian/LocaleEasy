@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.elianfabian.locale_easy.AndroidSupportedLocales
 import com.elianfabian.locale_easy.LocalePreference
+import com.elianfabian.localeeasy.BuildConfig
 import com.elianfabian.localeeasy.R
 import com.elianfabian.localeeasy.ui.screens.TextOriginLegend
 import com.elianfabian.localeeasy.ui.theme.EnglishOnlyColor
@@ -47,10 +48,10 @@ import java.util.Locale
 @Composable
 fun LocaleSettingsSheet(
 	viewModel: LocaleSettingsViewModel,
-	onDismiss: () -> Unit
+	onDismiss: () -> Unit,
 ) {
-	val preference by viewModel.preference.collectAsStateWithLifecycle()
-	val appliedLocales = (preference as? LocalePreference.AppLocales)?.locales.orEmpty()
+	val localeState by viewModel.localeState.collectAsStateWithLifecycle()
+	val appliedLocales = (localeState.preference as? LocalePreference.AppLocales)?.locales.orEmpty()
 	var draftLocales by rememberSaveable(
 		appliedLocales,
 		stateSaver = Saver<List<Locale>, ArrayList<String>>(
@@ -59,10 +60,8 @@ fun LocaleSettingsSheet(
 		),
 	) { mutableStateOf(appliedLocales) }
 	val hasChanges = draftLocales != appliedLocales
-	val effectiveLocales by viewModel.effectiveLocaleList.collectAsStateWithLifecycle()
-	val deviceLocales by viewModel.systemLocaleList.collectAsStateWithLifecycle()
-	val androidLanguages by viewModel.androidSupportedLocaleList.collectAsStateWithLifecycle()
-	val androidSelection by viewModel.selectedAndroidAppLocale.collectAsStateWithLifecycle()
+	val androidLanguages = localeState.androidSupportedLocaleList
+	val androidSelection = localeState.selectedAndroidAppLocaleList
 	val catalog = viewModel.localeCatalog
 	val context = LocalContext.current
 
@@ -104,8 +103,8 @@ fun LocaleSettingsSheet(
 			}
 			HorizontalDivider()
 
-			LocaleListSummary(R.string.state_app_locales, effectiveLocales)
-			LocaleListSummary(R.string.state_system_locales, deviceLocales)
+			LocaleListSummary(R.string.state_app_locales, localeState.effectiveLocaleList)
+			LocaleListSummary(R.string.state_system_locales, localeState.systemLocaleList)
 			LocaleListSummary(R.string.state_catalog_locales, catalog.supportedLocales)
 			LocaleSummary(
 				R.string.state_catalog_default,
@@ -121,7 +120,8 @@ fun LocaleSettingsSheet(
 				)
 				LocaleSummary(
 					R.string.state_android_locale,
-					androidSelection?.toLanguageTag() ?: stringResource(R.string.android_locale_uses_device),
+					androidSelection.orEmpty().joinToString { it.toLanguageTag() }
+						.ifEmpty { stringResource(R.string.android_locale_uses_device) },
 				)
 				val available = (androidLanguages as? AndroidSupportedLocales.Configured)?.locales
 				LocaleSummary(
@@ -133,7 +133,10 @@ fun LocaleSettingsSheet(
 					},
 				)
 				Text(
-					text = stringResource(R.string.android_languages_description),
+					text = stringResource(
+						if (BuildConfig.ANDROID_LOCALE_SYNC) R.string.android_languages_sync_description
+						else R.string.android_languages_description,
+					),
 					style = MaterialTheme.typography.bodySmall,
 					color = TranslatedTextColor,
 				)
@@ -167,7 +170,8 @@ private fun Context.openAndroidAppLanguages() {
 	val intent = Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.fromParts("package", packageName, null))
 	try {
 		startActivity(intent)
-	} catch (_: ActivityNotFoundException) {
+	}
+	catch (_: ActivityNotFoundException) {
 		Toast.makeText(this, R.string.android_languages_unavailable, Toast.LENGTH_SHORT).show()
 	}
 }

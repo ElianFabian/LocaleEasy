@@ -37,4 +37,5 @@
     <string name="open_settings">Abrir Estado &amp; Controles</string>
     <string name="android_no_languages">Nenhum idioma configurado no seletor</string>
     <string name="home_strings_xml_languages">Idiomas de strings.xml: %s</string>
+    <string name="android_languages_sync_description">O seletor do LocaleEasy e as configurações do Android compartilham a mesma escolha de idioma.</string>
 </resources>

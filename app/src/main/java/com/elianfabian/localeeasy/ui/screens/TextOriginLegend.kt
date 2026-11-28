@@ -1,8 +1,8 @@
 package com.elianfabian.localeeasy.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -16,10 +16,14 @@ import com.elianfabian.localeeasy.ui.theme.TranslatedTextColor
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TextOriginLegend() {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-        Text("● " + stringResource(R.string.legend_localizable), color = TranslatedTextColor,
-            style = MaterialTheme.typography.labelMedium)
-        Text("● " + stringResource(R.string.legend_english_only), color = EnglishOnlyColor,
-            style = MaterialTheme.typography.labelMedium)
-    }
+	FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+		Text(
+			"● " + stringResource(R.string.legend_localizable), color = TranslatedTextColor,
+			style = MaterialTheme.typography.labelMedium
+		)
+		Text(
+			"● " + stringResource(R.string.legend_english_only), color = EnglishOnlyColor,
+			style = MaterialTheme.typography.labelMedium
+		)
+	}
 }

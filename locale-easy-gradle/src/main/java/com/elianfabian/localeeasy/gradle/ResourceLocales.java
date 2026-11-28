@@ -1,5 +1,7 @@
 package com.elianfabian.localeeasy.gradle;
 
+import org.gradle.api.GradleException;
+
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -11,16 +13,18 @@ import java.util.Locale;
 import java.util.Properties;
 import java.util.TreeSet;
 import java.util.regex.Pattern;
+
 import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamConstants;
 import javax.xml.stream.XMLStreamException;
-import org.gradle.api.GradleException;
 
 final class ResourceLocales {
     // AAPT reserves bare "car" for the UI mode. Its locale spelling is "b+car".
     private static final Pattern LOCALE_QUALIFIER = Pattern.compile(
-            "^values-(?:mcc[0-9]{3}-)?(?:mnc[0-9]{1,3}-)?(b\\+[a-z0-9+]+|(?!car(?:-|$))[a-z]{2,3}(?:-r[a-z]{2})?)(?:-|$)");
+        "^values-(?:mcc[0-9]{3}-)?(?:mnc[0-9]{1,3}-)?(b\\+[a-z0-9+]+|(?!car(?:-|$))[a-z]{2,3}(?:-r[a-z]{2})?)(?:-|$)");
 
+    private ResourceLocales() {
+    }
     static List<String> discover(Collection<File> roots, String defaultLanguage) {
         TreeSet<String> locales = new TreeSet<>();
         for (File root : roots) {
@@ -37,18 +41,17 @@ final class ResourceLocales {
         supported.addAll(locales);
         return supported;
     }
-
     static String validateDefaultLanguage(String value) {
         try {
             String languageTag = canonicalLanguageTag(value);
             if (languageTag != null) return languageTag;
-        } catch (IllformedLocaleException ignored) {
+        }
+        catch (IllformedLocaleException ignored) {
             // Report an actionable Gradle error for invalid input.
         }
         throw new GradleException("Set unqualifiedResLocale in res/resources.properties or "
-                + "localeEasyLocales.defaultLanguage to a BCP 47 tag such as en or pt-BR.");
+            + "localeEasyLocales.defaultLanguage to a BCP 47 tag such as en or pt-BR.");
     }
-
     static String readDefaultLanguage(List<File> roots) {
         for (File root : roots) {
             File file = new File(root, "resources.properties");
@@ -56,7 +59,8 @@ final class ResourceLocales {
             Properties properties = new Properties();
             try (var reader = Files.newBufferedReader(file.toPath())) {
                 properties.load(reader);
-            } catch (IOException error) {
+            }
+            catch (IOException error) {
                 throw new GradleException("Unable to read " + file, error);
             }
             String language = properties.getProperty("unqualifiedResLocale");
@@ -64,7 +68,6 @@ final class ResourceLocales {
         }
         return "";
     }
-
     private static boolean hasTextResources(File directory) {
         File[] files = directory.listFiles(file -> file.isFile() && file.getName().endsWith(".xml"));
         if (files == null) return false;
@@ -76,7 +79,6 @@ final class ResourceLocales {
         }
         return false;
     }
-
     private static boolean containsTextResource(XMLInputFactory factory, File file) {
         try (var stream = Files.newInputStream(file.toPath())) {
             var xml = factory.createXMLStreamReader(stream);
@@ -90,36 +92,36 @@ final class ResourceLocales {
                         if ("string".equals(type) || "plurals".equals(type) || "string-array".equals(type)) {
                             return true;
                         }
-                    } else if (event == XMLStreamConstants.END_ELEMENT) {
+                    }
+                    else if (event == XMLStreamConstants.END_ELEMENT) {
                         depth--;
                     }
                 }
                 return false;
-            } finally {
+            }
+            finally {
                 xml.close();
             }
-        } catch (IOException | XMLStreamException error) {
+        }
+        catch (IOException | XMLStreamException error) {
             throw new GradleException("Unable to inspect locale resources in " + file, error);
         }
     }
-
     private static String languageTag(String directory) {
         var match = LOCALE_QUALIFIER.matcher(directory.toLowerCase(Locale.ROOT));
         if (!match.find()) return null;
         String qualifier = match.group(1);
         String tag = qualifier.startsWith("b+") ? qualifier.substring(2).replace('+', '-')
-                : qualifier.replace("-r", "-");
+            : qualifier.replace("-r", "-");
         try {
             return canonicalLanguageTag(tag);
-        } catch (IllformedLocaleException ignored) {
+        }
+        catch (IllformedLocaleException ignored) {
             return null; // Android's resource compiler reports malformed resource directories.
         }
     }
-
     private static String canonicalLanguageTag(String tag) {
         Locale locale = new Locale.Builder().setLanguageTag(tag).build();
         return locale.getLanguage().isEmpty() ? null : locale.toLanguageTag();
     }
-
-    private ResourceLocales() {}
 }

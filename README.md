@@ -18,11 +18,11 @@ Add the runtime dependency to the Android app module:
 
 ```kotlin
 dependencies {
-    implementation("com.github.ElianFabian:LocaleEasy:0.1.1")
+    implementation("com.github.ElianFabian:LocaleEasy:0.2.0")
 }
 ```
 
-For the optional Gradle integration, add the Plugin Portal to `pluginManagement.repositories`. Once the plugin is listed there, apply `id("io.github.elianfabian.localeeasy") version "0.1.2"` in the app module. The plugin is tested with AGP 9.2.1. See the [Gradle integration options](docs/locale-preference-api.md#optional-gradle-integration).
+For the optional Gradle integration, add the Plugin Portal to `pluginManagement.repositories`. Use plugin `io.github.elianfabian.localeeasy` version `0.2.0` with runtime `0.2.0` once the plugin is listed. Earlier plugin versions can generate calls to WebView hooks removed in this release. The plugin is tested with AGP 9.2.1. See the [Gradle integration options](docs/locale-preference-api.md#optional-gradle-integration).
 
 ## Try it in this checkout
 
@@ -41,7 +41,7 @@ locales.setAppLocale(Locale.FRENCH)
 locales.followSystem()
 ```
 
-Collect `preference`, `systemLocaleList`, and `effectiveLocaleList` from your UI with lifecycle-aware collection. LocaleEasy applies the selection and schedules recreation of participating activities. UI restoration and drawing then proceed through the Android lifecycle.
+Collect `preference`, `systemLocaleList`, and `effectiveLocaleList` from your UI with lifecycle-aware collection. By default, LocaleEasy applies the selection and schedules recreation of participating activities. UI restoration and drawing then proceed through the Android lifecycle.
 
 ## Integrate activities
 
@@ -63,19 +63,101 @@ Use `localizedContext(context)` at the point of use for notifications, workers, 
 
 | Property | Meaning |
 | --- | --- |
-| `preference` | The user's LocaleEasy choice |
-| `effectiveLocaleList` | Ordered locales LocaleEasy applies |
-| `systemLocaleList` | The device's ordered languages |
-| `localeCatalog` | The optional catalog used by LocaleEasy and its fallback |
-| `selectedAndroidAppLocale` | The primary per-app language saved by Android |
-| `androidSupportedLocaleList` | Configuration of the Android Settings picker |
-
-LocaleEasy's in-app choice and Android Settings are independent. If Settings saves Italian while LocaleEasy has French selected, wrapped screens use French and `selectedAndroidAppLocale` reports Italian. On API 34+, `setAndroidSupportedLocaleList()` changes which languages the Android picker offers.
+| `preference` | The saved language preference, backed by Android when sync is enabled |
+| `localeState` | A snapshot of the related locale properties from one update |
+| `effectiveLocaleList` | Ordered locales for resource resolution. Android resolves the language of individual resources. |
+| `systemLocaleList` | The device's ordered languages, regardless of the app's selection |
+| `localeCatalog` | The resource catalog read at startup. An unconfigured catalog has no default and an empty list. |
+| `initialAppLocale` | The first-run locale applied through `setInitialLocale()`, or null if none was recorded |
+| `selectedAndroidAppLocaleList` | The ordered per-app languages saved by Android. Empty means System default. Null means API 32 or earlier. |
+| `selectedAndroidAppLocale` | The first entry in the Android selection, or null if unset or unavailable |
+| `androidSupportedLocaleList` | Android Settings picker configuration. `Unsupported` before API 33, `NotConfigured` without a usable configuration, or `Configured(locales)`. |
 
 See the [API and usage examples](docs/locale-preference-api.md) and [verification results](docs/locale-verification.md).
 
 See [Android locale pitfalls](docs/android-locale-pitfalls.md) for the behavior observed across Android versions, including activity recreation and WebView initialization.
 
+## Android per-app languages
+
+The ordered selection setters, `selectedAndroidAppLocaleList`, and the sync option are available from version `0.2.0`.
+
+### Make languages available in Android Settings
+
+On Android 13 and later, the system picker reads your app's `LocaleConfig`. With Android Gradle Plugin 8.1+, generate it from your language resources in the app module.
+
+```kotlin
+android {
+    androidResources {
+        generateLocaleConfig = true
+    }
+}
+```
+
+In `app/src/main/res/resources.properties`, declare the language of the unqualified `res/values/` resources.
+
+```properties
+unqualifiedResLocale=en
+```
+
+For example, `values-fr/strings.xml` contributes French. AGP generates the XML and the merged manifest reference. Generation can also pick up translations from dependencies. The sample filters its packaged locales to the languages it provides in `strings.xml`. To maintain the picker yourself, turn off generation and point `android:localeConfig` to a hand-written `<locale-config>` resource. The LocaleEasy fallback catalog is configured independently. [Android documentation](https://developer.android.com/guide/topics/resources/app-languages)
+
+On Android 14+, `setAndroidSupportedLocaleList()` replaces the options shown in Android Settings. Android saves the override separately from the packaged XML. Pass an empty list to configure zero languages or `null` to return to the packaged configuration. Android can remove saved app locales excluded by the resulting configuration. [Android `LocaleManager` reference](https://developer.android.com/reference/android/app/LocaleManager#setOverrideLocaleConfig(android.app.LocaleConfig)) · [Android implementation](https://android.googlesource.com/platform/frameworks/base/+/965f10c926bf418fe15bf4cd2f977c0fdf790596/services/core/java/com/android/server/locales/LocaleManagerService.java)
+
+### Share the choice between the app and Android Settings
+
+If your app offers both an in-app picker and the Android Settings picker, enable sync so a choice made in either picker appears in both. Local recreation is the default. Add this inside `<application>` to let Android own the shared choice on API 33+. The usual LocaleEasy setters write to that choice.
+
+```xml
+<meta-data
+    android:name="com.elianfabian.locale_easy.SYNC_ANDROID_APP_LOCALES"
+    android:value="true" />
+```
+
+```kotlin
+import com.elianfabian.locale_easy.LocaleEasy
+import com.elianfabian.locale_easy.followSystem
+import com.elianfabian.locale_easy.setAppLocale
+import java.util.Locale
+
+// In your language picker's Apply handler, on the main thread:
+fun applyLanguage(language: Locale?) {
+    val localeEasy = LocaleEasy.getInstance()
+    if (language == null) localeEasy.followSystem() else localeEasy.setAppLocale(language)
+}
+```
+
+On Android 13+, opting in adopts Android's existing selection, including System default. A stored local preference stays available if you later disable sync. On older versions, LocaleEasy keeps saving and applying the choice locally. With sync enabled, Android handles changes to its locale configuration. LocaleEasy refreshes participating activities when its catalog changes the effective locales and Android's merged list stays identical. If your activity declares that it handles locale changes through `android:configChanges`, its code must update the existing views for those Android configuration changes. Testing previously showed a brief black frame during some framework relaunches. Try both modes with the sample using `./gradlew :app:installDebug` and `./gradlew :app:installDebug -PsampleAndroidLocaleSync=true`. [Recreation investigation](docs/framework-window-handoff-investigation.md)
+
+### Observe or write the Android choice explicitly
+
+Without the manifest opt-in, the choices stay independent. For example, an Italian selection in Android Settings remains Italian after a user selects French in the app. Wrapped activities display French. You can still read or explicitly update the Android choice in either mode.
+
+```kotlin
+import android.os.Build
+import com.elianfabian.locale_easy.LocaleEasy
+import java.util.Locale
+
+// Collect inside a lifecycle-aware coroutine, such as repeatOnLifecycle(STARTED).
+suspend fun observeAndroidLanguage(render: (String) -> Unit) {
+    LocaleEasy.getInstance().selectedAndroidAppLocaleList.collect { selected ->
+        render(when {
+            selected == null -> "Android language settings unavailable"
+            selected.isEmpty() -> "System default"
+            else -> selected.joinToString { it.toLanguageTag() }
+        })
+    }
+}
+
+// Call on the main thread. Android Settings usually presents a single-language picker.
+fun writeAndroidLanguagePreference() {
+    if (Build.VERSION.SDK_INT >= 33) {
+        LocaleEasy.getInstance().setSelectedAndroidAppLocaleList(listOf(Locale.FRENCH, Locale.ITALIAN))
+    }
+}
+```
+
+Use `setSelectedAndroidAppLocale(locale)` for one language or `setSelectedAndroidAppLocaleList(emptyList())` to clear Android's selection. An explicit write may recreate activities in either mode. For an in-app language picker that should work on every supported API, use `setAppLocale()`, `setAppLocaleList()`, and `followSystem()`.
+
 ## Publish the Gradle plugin
 
-Set `GRADLE_PUBLISH_KEY` and `GRADLE_PUBLISH_SECRET` in the repository's [Actions secrets](https://github.com/ElianFabian/LocaleEasy/settings/secrets/actions). Tag the plugin release with a tag such as `plugin-0.1.2`, then run [Publish Gradle plugin](https://github.com/ElianFabian/LocaleEasy/actions/workflows/publish-plugin.yml) from `main` and enter `0.1.2`. The workflow checks that the tag matches the plugin version, runs the plugin tests and submits the plugin to the Portal.
+Set `GRADLE_PUBLISH_KEY` and `GRADLE_PUBLISH_SECRET` in the repository's Actions secrets. Tag the plugin release with a tag such as `plugin-0.2.0`, then run the Publish Gradle plugin workflow from `main` and enter `0.2.0`. The workflow checks that the tag matches the plugin version, runs the plugin tests and submits the plugin to the Portal. [Actions secrets](https://github.com/ElianFabian/LocaleEasy/settings/secrets/actions) · [Publish Gradle plugin](https://github.com/ElianFabian/LocaleEasy/actions/workflows/publish-plugin.yml)

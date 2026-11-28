@@ -7,13 +7,14 @@ import com.android.tools.lint.detector.api.JavaContext
 import org.w3c.dom.Element
 
 internal class WebViewLayoutResources(private val context: JavaContext) {
+
 	private val resources by lazy { context.client.getResources(context.project, ResourceRepositoryScope.PROJECT_ONLY) }
 	private val layouts = mutableMapOf<String, List<Element>>()
 
 	fun bindingLayout(bindingClassName: String): String? =
 		resources.getResourceNames(ResourceNamespace.RES_AUTO, ResourceType.LAYOUT).singleOrNull { resource ->
-			resource.split('_').joinToString("") { it.replaceFirstChar(Char::uppercaseChar) } + "Binding" ==
-				bindingClassName
+			val bindingClassNameFromResourceName = resource.split('_').joinToString("") { it.replaceFirstChar(Char::uppercaseChar) } + "Binding"
+			bindingClassNameFromResourceName == bindingClassName
 		}
 
 	fun inspect(layout: String): LayoutRisk = inspect(layout, mutableSetOf(), seenWebView = false)
@@ -37,11 +38,14 @@ internal class WebViewLayoutResources(private val context: JavaContext) {
 	private fun inspect(element: Element, visiting: MutableSet<String>, seenWebView: Boolean): LayoutRisk {
 		if (element.tagName == "include") {
 			val layout = element.getAttribute("layout")
-			if (layout.startsWith("@layout/")) return inspect(layout.removePrefix("@layout/"), visiting, seenWebView)
+			if (layout.startsWith("@layout/")) {
+				return inspect(layout.removePrefix("@layout/"), visiting, seenWebView)
+			}
 		}
 		val className = if (element.tagName == "view") element.getAttribute("class") else element.tagName
-		val webView = className == "WebView" || className == WEB_VIEW ||
-			('.' in className && InstrumentationDetector.isType(context, context.evaluator.findClass(className), WEB_VIEW))
+		val webView = className == "WebView"
+			|| className == WEB_VIEW
+			|| ('.' in className && InstrumentationDetector.isType(context, context.evaluator.findClass(className), WEB_VIEW))
 		var risk = LayoutRisk(
 			hasWebView = seenWebView || webView,
 			laterLocalizedView = seenWebView && !webView && ('.' in className || hasLocalizedAttribute(element)),

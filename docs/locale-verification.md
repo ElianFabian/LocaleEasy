@@ -1,8 +1,21 @@
 # LocaleEasy verification report
 
-This report records verification runs from 2026-11-05 through 2026-11-25.
+This report records verification runs from 2026-11-05 through 2026-11-28.
 
 ## Executed checks
+
+### Catalog fallback, locale snapshots, and WebView navigation
+
+On API 35 with German as the only device language and English as the catalog default, the sync build refreshed the activity and application resources in both directions between the explicit German choice and Follow system. The same test cleared Android's choice while the activity was stopped and confirmed the fallback after resuming. The local build passed the re-entrant snapshot collector and the Compose picker test for applying an ordered selection and returning to Follow system.
+
+Build the sample and its test APK with `-PsampleAndroidLocaleSync=true -PsampleWebViewFallbacks=true` to repeat the sync and WebView regressions. With both APKs installed, run the tests separately so the WebView provider initializes in a fresh process on its secondary Looper.
+
+```sh
+adb shell am instrument -w -e class com.elianfabian.localeeasy.SystemLocaleSourcesTest#syncedCatalogRefreshesWhenAndroidKeepsTheSameMergedLocales com.elianfabian.localeeasy.test/androidx.test.runner.AndroidJUnitRunner
+adb shell am instrument -w -e webViewNavigationThread true -e class com.elianfabian.localeeasy.WebViewNavigationThreadTest com.elianfabian.localeeasy.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+The WebView test waited for page completion on the WebView's Looper. The local build also verified that an application resource mismatch is repaired on the main thread.
 
 ### Applying a language selection and manual initialization
 

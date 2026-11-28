@@ -11,9 +11,9 @@ import com.android.tools.lint.detector.api.ResourceEvaluator
 import com.android.tools.lint.detector.api.Scope
 import com.android.tools.lint.detector.api.Severity
 import com.android.tools.lint.detector.api.SourceCodeScanner
-import com.elianfabian.localeeasy.lint.InstrumentationDetector.isType
-import com.elianfabian.localeeasy.lint.InstrumentationDetector.parameters
-import com.elianfabian.localeeasy.lint.InstrumentationDetector.receiver
+import com.elianfabian.localeeasy.lint.InstrumentationDetector.Companion.isType
+import com.elianfabian.localeeasy.lint.InstrumentationDetector.Companion.parameters
+import com.elianfabian.localeeasy.lint.InstrumentationDetector.Companion.receiver
 import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiMethodCallExpression
@@ -47,8 +47,14 @@ class ManualIntegrationDetector : Detector(), SourceCodeScanner {
 			config != null && InstrumentationDetector.flag(config, it)
 		}
 		// Older plugin versions withheld all rewrite flags when hints were silenced.
-		if (metadata == null && flags.isEmpty() && config?.findFieldByName("SUPPORTED_LANGUAGES", false) != null &&
-			config.findFieldByName("DEFAULT_LANGUAGE", false) != null) return null
+		if (
+			metadata == null
+			&& flags.isEmpty()
+			&& config?.findFieldByName("SUPPORTED_LANGUAGES", false) != null
+			&& config.findFieldByName("DEFAULT_LANGUAGE", false) != null
+		) {
+			return null
+		}
 		val creation = "WEB_VIEW_CREATION" in flags
 		val inflation = "WEB_VIEW_INFLATION" in flags
 		val contentActivities = ContentViewRewriteDetector.contentViewActivities(
@@ -69,10 +75,12 @@ class ManualIntegrationDetector : Detector(), SourceCodeScanner {
 				}
 				if (constructor && isType(context, method.containingClass, WEB_VIEW)) {
 					if (!creation && !delegatesToConstructor(node) && !repairedAfter(node)) {
-						context.report(WEB_VIEW_CREATION, node, context.getNameLocation(node),
+						context.report(
+							WEB_VIEW_CREATION, node, context.getNameLocation(node),
 							"WebView can reset application resource locales on API 24+. If you read application " +
 								"resources after construction, call `LocaleEasy.fixWebViewLocale()` immediately " +
-								"after creating the WebView or enable `instrumentWebViewCreation`.")
+								"after creating the WebView or enable `instrumentWebViewCreation`."
+						)
 					}
 					return
 				}
@@ -90,14 +98,15 @@ class ManualIntegrationDetector : Detector(), SourceCodeScanner {
 
 				val layout = if (binding) {
 					owner?.name?.let(layouts::bindingLayout)
-				} else {
+				}
+				else {
 					val resource = ResourceEvaluator.getResource(context.evaluator, node.valueArguments.firstOrNull())
 					resource?.takeIf { it.type == ResourceType.LAYOUT && !it.isFramework }?.name
 				} ?: return
 				val risk = layouts.inspect(layout)
 				if (!risk.hasWebView) return
 				val rewriteActivity = if (contentView) ContentViewRewriteDetector.activityForRewrite(context, node, method)
-					else null
+				else null
 				val canRewriteContentView = rewriteActivity != null &&
 					(!risk.mergeRoot || isType(context, rewriteActivity, "androidx.appcompat.app.AppCompatActivity"))
 				if (creation && canRewriteContentView && ClassUtil.getJVMClassName(rewriteActivity) in contentActivities) return
@@ -136,16 +145,22 @@ class ManualIntegrationDetector : Detector(), SourceCodeScanner {
 		if (!isType(context, type, ACTIVITY) || !activitiesReported.add(type)) return
 		val overrides = type.findMethodsByName("attachBaseContext", true)
 			.filter { parameters(it, "android.content.Context") }
-		if (overrides.any { method ->
+		if (
+			overrides.any { method ->
 				method.toUElementOfType<UMethod>()?.uastBody?.hasCall {
 					it.methodName == "localizedContext" && it.resolve()?.let(::usesLocaleEasy) == true
 				} == true
-			}) return
+			}
+		) {
+			return
+		}
 		if (overrides.any { it.containingClass != type && it.hasModifierProperty(PsiModifier.FINAL) }) return
-		context.report(ACTIVITY_CONTEXT, activity, context.getNameLocation(activity),
+		context.report(
+			ACTIVITY_CONTEXT, activity, context.getNameLocation(activity),
 			"This Activity changes the LocaleEasy preference. To apply it to this Activity's resources, " +
 				"pass `LocaleEasy.getInstance().localizedContext(base)` to `super.attachBaseContext(...)`, " +
-				"or enable `instrumentActivities`.")
+				"or enable `instrumentActivities`."
+		)
 	}
 
 	private fun repairedAfter(call: UCallExpression): Boolean {
@@ -153,7 +168,9 @@ class ManualIntegrationDetector : Detector(), SourceCodeScanner {
 		var statement: UElement = call
 		while (true) {
 			val parent = statement.uastParent ?: return false
-			if (parent is UMethod || parent is UClass) return false
+			if (parent is UMethod || parent is UClass) {
+				return false
+			}
 			if (parent is UBlockExpression) {
 				val index = parent.expressions.indexOf(statement)
 				val nextCall = if (index >= 0) parent.expressions.getOrNull(index + 1)?.asCall() else null
@@ -197,7 +214,9 @@ class ManualIntegrationDetector : Detector(), SourceCodeScanner {
 		var found = false
 		accept(object : AbstractUastVisitor() {
 			override fun visitCallExpression(node: UCallExpression): Boolean {
-				if (matches(node)) found = true
+				if (matches(node)) {
+					found = true
+				}
 				return found
 			}
 		})
@@ -224,11 +243,22 @@ class ManualIntegrationDetector : Detector(), SourceCodeScanner {
 			Implementation(ManualIntegrationDetector::class.java, Scope.JAVA_FILE_SCOPE),
 		)
 
-		@JvmField val ACTIVITY_CONTEXT = issue("LocaleEasyManualActivityContext", "Localize this Activity's base context",
-			"Activities that manage their LocaleEasy preference can wrap their base context before inflating views.")
-		@JvmField val WEB_VIEW_CREATION = issue("LocaleEasyManualWebViewCreation", "Check locales after WebView creation",
-			"On Android 7.0 and later, initializing WebView can change application resource locales.")
-		@JvmField val WEB_VIEW_INFLATION = issue("LocaleEasyManualWebViewInflation", "Check locales when inflating a WebView layout",
-			"WebView initialization can affect resource reads during and after inflation.")
+		@JvmField
+		val ACTIVITY_CONTEXT = issue(
+			"LocaleEasyManualActivityContext", "Localize this Activity's base context",
+			"Activities that manage their LocaleEasy preference can wrap their base context before inflating views."
+		)
+
+		@JvmField
+		val WEB_VIEW_CREATION = issue(
+			"LocaleEasyManualWebViewCreation", "Check locales after WebView creation",
+			"On Android 7.0 and later, initializing WebView can change application resource locales."
+		)
+
+		@JvmField
+		val WEB_VIEW_INFLATION = issue(
+			"LocaleEasyManualWebViewInflation", "Check locales when inflating a WebView layout",
+			"WebView initialization can affect resource reads during and after inflation."
+		)
 	}
 }

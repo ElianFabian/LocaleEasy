@@ -8,10 +8,13 @@
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
-        android:localeConfig="@xml/app_languages"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.LocaleEasy">
+        <meta-data
+            android:name="com.elianfabian.locale_easy.SYNC_ANDROID_APP_LOCALES"
+            android:value="${sampleAndroidLocaleSync}" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

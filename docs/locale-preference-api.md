@@ -3,55 +3,53 @@
 `LocalePreference` describes the user's choice. `effectiveLocaleList` resolves that choice to an ordered locale list. Android may select a supported fallback language when loading individual resources. Activity recreation and view refresh can finish after the locale flows emit.
 
 ```kotlin
+import com.elianfabian.locale_easy.LocaleEasy
+import com.elianfabian.locale_easy.LocalePreference
 import com.elianfabian.locale_easy.followSystem
 import com.elianfabian.locale_easy.setAppLocale
 import com.elianfabian.locale_easy.setAppLocaleList
+import kotlinx.coroutines.flow.collect
+import java.util.Locale
 
-val localeEasy = LocaleEasy.getInstance()
-
-localeEasy.followSystem()
-localeEasy.setAppLocale(Locale.FRENCH)
-localeEasy.setAppLocale(Locale.forLanguageTag("fr-CA"))
-localeEasy.setAppLocaleList(listOf(Locale.forLanguageTag("fr-CA"), Locale.ENGLISH))
-
-// Equivalent explicit selection:
-localeEasy.setPreference(LocalePreference.AppLocales(listOf(Locale.FRENCH)))
-localeEasy.setPreference(LocalePreference.FollowSystem)
-
-// Observe the selection in settings UI:
-localeEasy.preference.collect { preference ->
-    when (preference) {
-        LocalePreference.FollowSystem -> Unit
-        is LocalePreference.AppLocales -> println(preference.locales)
+fun applyLanguageChoice(orderedSelection: List<Locale>) {
+    val localeEasy = LocaleEasy.getInstance()
+    when (orderedSelection.size) {
+        0 -> localeEasy.followSystem()
+        1 -> localeEasy.setAppLocale(orderedSelection.single())
+        else -> localeEasy.setAppLocaleList(orderedSelection)
     }
 }
 
-// Observe the primary language Android has saved for this app:
-localeEasy.selectedAndroidAppLocale.collect { locale ->
-    println(locale?.toLanguageTag())
+suspend fun observePreference(onPreference: (LocalePreference) -> Unit) {
+    LocaleEasy.getInstance().preference.collect { onPreference(it) }
 }
 ```
 
+Use the setters in a main-thread handler. Collect the flows in a lifecycle-aware coroutine for UI, and read their `.value` for a one-off lookup. See the [example for observing Android's selection](../README.md#observe-or-write-the-android-choice-explicitly).
+
 `AppLocales` is a data class with value equality, `copy()`, and destructuring. It requires a nonempty ordered list whose locales round-trip as BCP 47 tags with a language. LocaleEasy copies the list when applying it and keeps the first occurrence of each locale. Use `FollowSystem` to reset the choice. Passing the same normalized preference again leaves the existing activity in place.
 
-Startup restores the preference before exposing effective locales. Storage uses BCP 47 language tags and accepts legacy underscore region tags on read. Startup normalizes previously stored duplicates and recovers from missing or invalid overrides by following the system. A reset clears the stored override.
+In local mode, startup restores the preference before exposing effective locales. Storage uses BCP 47 language tags and accepts legacy underscore region tags on read. Startup normalizes previously stored duplicates and recovers from missing or invalid overrides by following the system. A reset clears the local override. In Android sync mode, startup reads the per-app selection from Android.
 
 ### Read the locale properties
 
 | Property | Value |
 | --- | --- |
-| `preference` | Observable choice saved by LocaleEasy |
+| `preference` | Observable app language choice, backed by Android when sync is enabled |
+| `localeState` | The related observable locale values in a single snapshot |
 | `systemLocaleList` | Observable device languages, in preference order |
-| `effectiveLocaleList` | Observable list applied by LocaleEasy |
+| `effectiveLocaleList` | Observable ordered list for resource resolution. On API 21–23, resources use its first locale. |
 | `selectedAndroidAppLocale` | Observable primary app language saved by Android. Null before API 33 or when Android has no app language set. |
+| `selectedAndroidAppLocaleList` | Observable ordered choice saved by Android. Null before API 33. An empty list means System default. |
 | `androidSupportedLocaleList` | Observable Android Settings picker configuration. `Unsupported` before API 33, `NotConfigured` without a usable configuration and `Configured(locales)` otherwise. |
-| `localeCatalog` | The optional catalog for the LocaleEasy picker and fallback |
+| `localeCatalog` | The resource catalog read at startup. Its default can be null. |
+| `initialAppLocale` | The locale applied by `setInitialLocale()`, or null if none was recorded |
 
-`androidSupportedLocaleList` reads Android's effective `LocaleConfig` at startup, on activity resume and on configuration changes. On API 34+, call `setAndroidSupportedLocaleList(listOf(Locale.ENGLISH, Locale.FRENCH))` on the main thread to change the picker and refresh the observable values. Pass `emptyList()` for a configured picker with zero languages, or `null` to restore the APK declaration. Android can clear its saved app language when the new configuration excludes it. Direct platform writes made while an activity is already resumed are reflected on the next refresh. [Android locale configuration](https://developer.android.com/reference/android/app/LocaleConfig) · [Android app language API](https://developer.android.com/reference/android/app/LocaleManager#setOverrideLocaleConfig(android.app.LocaleConfig))
+`androidSupportedLocaleList` reads Android's effective `LocaleConfig` at startup, on activity resume, on configuration changes, and after writes through LocaleEasy's Android setters. On API 34+, call `setAndroidSupportedLocaleList(listOf(Locale.ENGLISH, Locale.FRENCH))` on the main thread to change the picker and refresh the observable values. Pass `emptyList()` for a configured picker with zero languages, or `null` to restore the APK declaration. Android can remove saved app locales excluded by the resulting configuration. Direct platform writes made while an activity is already resumed are reflected on the next refresh. [Android locale configuration](https://developer.android.com/reference/android/app/LocaleConfig) · [Android implementation](https://android.googlesource.com/platform/frameworks/base/+/965f10c926bf418fe15bf4cd2f977c0fdf790596/services/core/java/com/android/server/locales/LocaleManagerService.java)
 
-`selectedAndroidAppLocale` can emit while LocaleEasy's own choice stays the same. If Android saves Italian and LocaleEasy has French selected, `selectedAndroidAppLocale` reports Italian and the wrapped screens use French. Android supplies the saved language without its origin.
+`selectedAndroidAppLocaleList` is refreshed at startup, when activities resume, after relevant configuration changes, and after LocaleEasy writes the Android selection. By default, the list can change independently of `preference`. If Android saves Italian and LocaleEasy has French selected, the Android list contains Italian and wrapped screens use French. With [Android per-app language sync](../README.md#share-the-choice-between-the-app-and-android-settings), `preference` reflects the Android selection and `effectiveLocaleList` includes device fallback locales after an explicit Android selection.
 
-`followSystem()`, `setAppLocale()`, and `setAppLocaleList()` are Kotlin extensions over `setPreference()`. To check whether the app follows the system, compare `preference.value` with `LocalePreference.FollowSystem`.
+`followSystem()`, `setAppLocale()`, and `setAppLocaleList()` are Kotlin extensions over `setPreference()`. To check whether the app follows the system, compare `preference.value` with `LocalePreference.FollowSystem`. An empty list is valid for the Android selection setter and selects System default there. For the LocaleEasy preference, call `followSystem()` to clear the selection.
 
 ## Android integration
 
@@ -81,7 +79,9 @@ class MyApplication : Application() {
 
 Register `MyApplication` as the application class in the manifest.
 
-Installation, locale mutations, and `fixWebViewLocale()` must run on the main thread. A state emission represents an applied preference. View recreation and the first translated frame follow asynchronously. A request made from a collector while another change is being published is applied after that change, before the outer setter returns. Preferences are written to disk asynchronously.
+Installation and locale mutations must run on the main thread. In local mode, LocaleEasy updates application resources before publishing a new local preference and writes it to disk asynchronously. In sync mode, a flow can reflect the saved Android selection before Android delivers the new resource configuration. In both modes, view recreation and the first translated frame can come later. Requests made from a collector while a change is being published are applied after that update, before the outer update returns.
+
+Collect `localeState` when a screen needs values from the same update. For a one-off read, take `val state = localeEasy.localeState.value` and read the properties from that value. The sample settings sheet collects this snapshot for its picker and summaries. Use the individual flows for consumers that only need one field.
 
 ### Optional initial language
 
@@ -91,11 +91,9 @@ With automatic initialization, an app that wants French on its first launch can 
 LocaleEasy.getInstance().setInitialLocale(Locale.FRENCH)
 ```
 
-The call applies and saves French if there is no saved preference. It is safe to repeat on each launch. A saved language and an explicit `followSystem()` choice both take precedence, including preferences written by earlier LocaleEasy versions. Without an initial language or a saved preference, LocaleEasy follows the system.
+The call applies and saves French if there is no saved preference. It is safe to repeat on each launch. A saved language and an explicit `followSystem()` choice both take precedence, including preferences written by earlier LocaleEasy versions. In sync mode, an Android selection that is currently set or that LocaleEasy has already seen takes precedence too. Android exposes the same empty list before a first choice and after an external reset. If an external choice was set and cleared before LocaleEasy observed it, `setInitialLocale()` can still apply. Without an initial language or a saved preference, LocaleEasy follows the system.
 
 Read `LocaleEasy.getInstance().initialAppLocale` to retrieve the locale that `setInitialLocale()` applied. It survives restarts and later preference changes, including a reset to Follow system. It returns `null` when no initial locale was recorded, including installs that applied an initial locale before this property existed.
-
-Custom implementations of `LocaleEasy` implement `setInitialLocale()` against their own preference storage.
 
 ### Optional Gradle language catalog
 
@@ -104,7 +102,7 @@ The companion plugin generates BCP 47 language tags in the app's `BuildConfig`. 
 ```kotlin
 plugins {
     id("com.android.application")
-    id("io.github.elianfabian.localeeasy") version "0.1.2"
+    id("io.github.elianfabian.localeeasy") version "0.2.0"
 }
 
 localeEasyLocales {
@@ -112,11 +110,11 @@ localeEasyLocales {
 }
 ```
 
-`BuildConfig.DEFAULT_LANGUAGE` contains the declared tag. `BuildConfig.SUPPORTED_LANGUAGES` starts with that tag and adds the distinct tags from the app variant's static `values-*` directories that contain strings, plurals, string arrays or their typed aliases. The catalog describes app source resources. Translation coverage, resource filters, and installed Play language splits determine what Android can resolve on a device.
+`BuildConfig.DEFAULT_LANGUAGE` contains the declared tag. `BuildConfig.SUPPORTED_LANGUAGES` starts with that tag and adds the distinct tags from the app variant's static `values-*` directories that contain strings, plurals, string arrays or their typed aliases. The plugin enables `BuildConfig` in the app module. When `defaultLanguage` is unset, it reads `unqualifiedResLocale` from `res/resources.properties`. If you use the plugin only for activity or WebView instrumentation, the default declaration is optional and the two language fields are omitted when it is absent. The catalog describes app source resources. Translation coverage, resource filters, and installed Play language splits determine what Android can resolve on a device.
 
 #### Use the catalog for Follow system
 
-Set `unqualifiedResLocale=en` in `src/main/res/resources.properties` and enable XML catalog generation in the app module:
+Declare the default language through `unqualifiedResLocale` or `defaultLanguage` and enable XML catalog generation in the app module. XML catalog generation is off by default.
 
 ```kotlin
 localeEasyLocales {
@@ -126,7 +124,9 @@ localeEasyLocales {
 
 LocaleEasy loads the catalog resource at startup. The sample picker reads `LocaleEasy.getInstance().localeCatalog.supportedLocales`. Without a generated or manually supplied catalog, the list is empty and `defaultLocale` returns null.
 
-While following the system, LocaleEasy keeps the system locales that match the catalog by language and script, in system preference order. It uses `defaultLocale` when none match. The stored preference stays `FollowSystem`, and subsequent system changes can select another language. Explicit app choices still apply. For example, an app with English fallback resources can call `setInitialLocale(Locale.FRENCH)` to save French on its first launch. A later explicit `followSystem()` uses English whenever the device has no supported language.
+While following the system, LocaleEasy keeps the system locales that match the catalog by language and script, in system preference order. It uses `defaultLocale` when none match. The stored preference stays `FollowSystem`, and subsequent system changes can select another language. Explicit app choices bypass the catalog. For example, an app with English fallback resources can call `setInitialLocale(Locale.FRENCH)` to save French on its first launch. A later explicit `followSystem()` uses English whenever the device has no matching language.
+
+With Android sync enabled, changing between an explicit selection and Follow system can leave Android's merged locale list identical while changing LocaleEasy's catalog resolution. In that case LocaleEasy updates application resources and schedules a refresh of participating activities whose locale list has changed.
 
 The [installation instructions](../README.md#install) list repositories for the runtime and plugin. This checkout resolves the plugin through `pluginManagement.includeBuild("locale-easy-gradle")`. To test a local plugin build in another project, run `./gradlew -p locale-easy-gradle publishToMavenLocal` and add `mavenLocal()` to the consumer's `pluginManagement.repositories`. The plugin is verified with the project's AGP version.
 
@@ -141,7 +141,7 @@ An app can also supply the catalog directly as `src/main/res/xml/locale_easy_cat
 
 ### Activity integration
 
-LocaleEasy currently uses **local activity recreation on every supported API**, including API 33+. It owns the persisted preference, updates application resources, and supplies localized activity contexts. Automatic framework locale recreation exposed a gap with no visible app surface in the tested configuration; [the investigation](framework-window-handoff-investigation.md) documents the evidence and a promising hybrid that has not been promoted into the normal backend. This does not mean every use of LocaleManager must flash.
+LocaleEasy uses **local activity recreation by default**, including on API 33+. It owns the persisted preference, updates application resources, and supplies localized activity contexts. With Android per-app language sync on API 33+, Android owns the saved preference and handles changes to its merged locale list. LocaleEasy handles catalog changes that leave that list identical. Automatic framework locale recreation exposed a gap with no visible app surface in the tested configuration. [Android per-app language sync](../README.md#share-the-choice-between-the-app-and-android-settings) · [Recreation investigation](framework-window-handoff-investigation.md)
 
 #### Manual integration
 
@@ -162,7 +162,7 @@ Apply the LocaleEasy Gradle plugin in the application module and enable `instrum
 ```kotlin
 plugins {
     id("com.android.application")
-    id("io.github.elianfabian.localeeasy") version "0.1.2"
+    id("io.github.elianfabian.localeeasy") version "0.2.0"
 }
 
 localeEasyLocales {
@@ -180,6 +180,8 @@ The sample enables activity instrumentation in `app/build.gradle.kts`. Its main 
 
 Use `instrumentWebViewCreation` for WebViews created by a covered XML inflation or constructed directly in app code, including an `AndroidView` factory in Compose. Leave the navigation hook disabled for these paths.
 
+The construction, post-inflation, and navigation hooks all use `LocaleEasy.fixWebViewLocale()`. Each option runs the same repair at a different point.
+
 ##### WebView navigation fallback
 
 Enable `instrumentWebViewLoads` in the Android application module when a WebView is created outside the instrumented paths and your app owns the navigation call. For example, an SDK can create the WebView internally and return it for your app to load a URL.
@@ -190,7 +192,7 @@ localeEasyLocales {
 }
 ```
 
-The setting defaults to `false` and can be enabled on its own. The plugin inserts `LocaleEasy.fixWebViewLocale()` before direct calls to `WebView.loadUrl()` (with or without headers), `loadData()`, and `loadDataWithBaseURL()` compiled in the application module. Calls inside the dependency are outside this hook.
+The setting defaults to `false` and can be enabled on its own. The plugin inserts `LocaleEasy.fixWebViewLocale()` before direct calls to `WebView.loadUrl()` (with or without headers), `loadData()`, and `loadDataWithBaseURL()` compiled in the application module. Calls inside the dependency are outside this hook. From runtime `0.2.0`, the helper skips repair before installation, on API 21–23, and on a secondary Looper. Navigation continues on the WebView's own thread.
 
 For manual integration with an SDK, call `LocaleEasy.fixWebViewLocale()` as soon as the SDK hands the WebView back, before reading application resources. When the app owns creation, call it immediately after construction or inflation. A repair at navigation time only helps later resource reads. For activity UI, use the localized activity context to look up strings.
 
@@ -262,7 +264,7 @@ This setting defaults to `true`. Instrumentation and other Android Lint checks k
 
 Android owns recreation for system configuration events. Apps that opt out through `configChanges` remain responsible for updating their own views for those events. Use one locale owner; independently changing AppCompatDelegate or framework app locales can conflict with LocaleEasy's current context strategy. Bundle needed translations or arrange their download before selecting them in language-split app bundles.
 
-The sample home screen shows the effective locales and the languages with a `strings.xml` file in the sample's resource source sets. **Open State & Controls** shows device locales, the LocaleEasy catalog and its default. On API 33+, it also shows the Android app language and the options declared in the sample's `android:localeConfig`. The Android section opens the real app-language screen in Settings. The sample screens continue to use the preference chosen in the LocaleEasy picker. On earlier versions, the panel shows the LocaleEasy controls and locale information.
+The sample home screen shows the effective locales and the languages with a `strings.xml` file in the sample's resource source sets. **Open State & Controls** shows device locales, the LocaleEasy catalog and its default. On API 33+, it also shows the selection saved by Android and the current options in Android Settings. The Android section opens the app-language screen in Settings. The sample uses local mode by default. Build with `-PsampleAndroidLocaleSync=true` to share the selection between both pickers on API 33 and later.
 
 Tap languages in the LocaleEasy picker to add them in preference order. Tap a selected language again to remove it. Removing the final language or selecting **Follow system** clears the pending selection. Tap **Apply changes** to save the selection or follow the device languages if it is empty. Dismissing the panel discards pending edits.
 

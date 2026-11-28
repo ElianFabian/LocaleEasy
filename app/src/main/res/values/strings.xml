@@ -45,4 +45,5 @@
     <string name="open_settings">Open State &amp; Controls</string>
     <string name="android_no_languages">No languages configured for the picker</string>
     <string name="home_strings_xml_languages">Languages in strings.xml: %s</string>
+    <string name="android_languages_sync_description">The LocaleEasy picker and Android Settings share the same language choice.</string>
 </resources>

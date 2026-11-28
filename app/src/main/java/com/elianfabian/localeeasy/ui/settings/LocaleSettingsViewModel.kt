@@ -10,16 +10,14 @@ class LocaleSettingsViewModel : ViewModel() {
 	private val localeEasy = LocaleEasy.getInstance()
 
 	val localeCatalog = localeEasy.localeCatalog
-	val preference = localeEasy.preference
+	val localeState = localeEasy.localeState
 	val effectiveLocaleList = localeEasy.effectiveLocaleList
-	val systemLocaleList = localeEasy.systemLocaleList
-	val selectedAndroidAppLocale = localeEasy.selectedAndroidAppLocale
-	val androidSupportedLocaleList = localeEasy.androidSupportedLocaleList
 
 	fun applyLocales(locales: List<Locale>) {
 		if (locales.isEmpty()) {
 			localeEasy.followSystem()
-		} else {
+		}
+		else {
 			localeEasy.setAppLocaleList(locales)
 		}
 	}

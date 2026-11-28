@@ -16,6 +16,7 @@ private class AppCompatContentRequest(val activity: Activity, val resource: Int)
 private val pendingAppCompatContent = ThreadLocal<AppCompatContentRequest>()
 
 // The Gradle plugin redirects opted-in AppCompatActivity.setContentView(Int) calls here.
+@Suppress("Unused")
 @PublishedApi
 internal fun setAppCompatContentView(activity: Activity, resource: Int) {
 	if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N || Looper.myLooper() != Looper.getMainLooper()) {
@@ -26,12 +27,14 @@ internal fun setAppCompatContentView(activity: Activity, resource: Int) {
 	pendingAppCompatContent.set(AppCompatContentRequest(activity, resource))
 	try {
 		activity.setContentView(resource)
-	} finally {
+	}
+	finally {
 		if (previous == null) pendingAppCompatContent.remove() else pendingAppCompatContent.set(previous)
 	}
 }
 
 // The Gradle plugin redirects the inflate call inside AppCompatDelegateImpl to this method.
+@Suppress("Unused")
 @PublishedApi
 internal fun inflateAppCompatContent(inflater: LayoutInflater, resource: Int, parent: ViewGroup): View {
 	val request = pendingAppCompatContent.get()
