@@ -18,11 +18,11 @@ Add the runtime dependency to the Android app module:
 
 ```kotlin
 dependencies {
-    implementation("com.github.ElianFabian:LocaleEasy:0.2.0")
+    implementation("com.github.ElianFabian:LocaleEasy:0.2.1")
 }
 ```
 
-For the optional Gradle integration, add the Plugin Portal to `pluginManagement.repositories`. Use plugin `io.github.elianfabian.localeeasy` version `0.2.1` with runtime `0.2.0` once the plugin is listed. Plugin versions below `0.2.0` can generate calls to WebView hooks removed from the runtime. The plugin is tested with AGP 9.2.1. [Gradle integration options](docs/locale-preference-api.md#optional-gradle-integration)
+For the optional Gradle integration, add the Plugin Portal to `pluginManagement.repositories`. Use plugin `io.github.elianfabian.localeeasy` version `0.2.1` once it is listed. Plugin versions below `0.2.0` can generate calls to WebView hooks removed from the runtime. The plugin is tested with AGP 9.2.1. [Gradle integration options](docs/locale-preference-api.md#optional-gradle-integration)
 
 ## Try it in this checkout
 

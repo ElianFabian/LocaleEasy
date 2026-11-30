@@ -8,17 +8,24 @@ plugins {
 }
 
 val webViewFallbacks = providers.gradleProperty("sampleWebViewFallbacks").map(String::toBooleanStrict).orElse(false)
-val androidLocaleSync = providers.gradleProperty("sampleAndroidLocaleSync").map(String::toBooleanStrict).orElse(false)
+val comparison = providers.gradleProperty("sampleLocaleComparison").orElse("")
+val comparisonMode = comparison.get()
+require(comparisonMode in setOf("", "appcompat", "local", "sync")) { "Invalid sampleLocaleComparison: $comparisonMode" }
+val androidLocaleSync = if (comparisonMode.isEmpty()) {
+	providers.gradleProperty("sampleAndroidLocaleSync").map(String::toBooleanStrict).orElse(false)
+} else comparison.map { it == "sync" }
 val unqualifiedLocale = providers.fileContents(layout.projectDirectory.file("src/main/res/resources.properties"))
 	.asText.map { content -> content.lineSequence().first { it.startsWith("unqualifiedResLocale=") }.substringAfter('=') }
 
 localeEasyLocales {
 	generateFallbackCatalog.set(true)
-	instrumentActivities.set(true)
-	instrumentWebViewLoads.set(webViewFallbacks)
-	instrumentWebViewInflation.set(webViewFallbacks)
-	instrumentWebViewCreation.set(true)
-	webViewContentViewActivities.add("com.elianfabian.localeeasy.WebViewContentFixtureActivity")
+	if (comparisonMode.isEmpty()) {
+		instrumentActivities.set(true)
+		instrumentWebViewLoads.set(webViewFallbacks)
+		instrumentWebViewInflation.set(webViewFallbacks)
+		instrumentWebViewCreation.set(true)
+		webViewContentViewActivities.add("com.elianfabian.localeeasy.WebViewContentFixtureActivity")
+	}
 }
 
 android {
@@ -45,6 +52,10 @@ android {
 	}
 
 	buildTypes {
+		debug {
+			manifestPlaceholders["sampleLocaleEasyStartup"] = if (comparisonMode == "appcompat") "disabled" else "androidx.startup"
+			manifestPlaceholders["sampleAppCompatAutoStore"] = (comparisonMode == "appcompat").toString()
+		}
 		release {
 			optimization {
 				enable = false
@@ -62,6 +73,9 @@ android {
 }
 
 androidComponents.onVariants { variant ->
+	requireNotNull(variant.buildConfigFields).put(
+		"LOCALE_COMPARISON", comparison.map { BuildConfigField("String", "\"$it\"", null) },
+	)
 	requireNotNull(variant.buildConfigFields).put(
 		"WEB_VIEW_FALLBACKS",
 		webViewFallbacks.map { BuildConfigField("boolean", it.toString(), null) },
@@ -125,6 +139,7 @@ dependencies {
 	androidTestImplementation(libs.androidx.compose.ui.test.junit4)
 	androidTestImplementation(libs.androidx.espresso.core)
 	androidTestImplementation(libs.androidx.junit)
+	debugImplementation(libs.androidx.startupRuntime)
 	debugImplementation(libs.androidx.compose.ui.test.manifest)
 	debugImplementation(libs.androidx.compose.ui.tooling)
 }

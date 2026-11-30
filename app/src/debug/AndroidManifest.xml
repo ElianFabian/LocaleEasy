@@ -1,7 +1,30 @@
 <manifest
-    xmlns:android="http://schemas.android.com/apk/res/android">
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <application>
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false">
+            <meta-data
+                android:name="com.elianfabian.locale_easy.LocaleEasyInitializer"
+                android:value="${sampleLocaleEasyStartup}"
+                tools:replace="android:value" />
+        </provider>
+        <service
+            android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
+            android:enabled="false"
+            android:exported="false">
+            <meta-data
+                android:name="autoStoreLocales"
+                android:value="${sampleAppCompatAutoStore}" />
+        </service>
+        <activity
+            android:name=".LocaleComparisonActivity"
+            android:exported="false"
+            android:theme="@style/Theme.AppCompat.Light.NoActionBar"
+            android:windowSoftInputMode="stateAlwaysHidden" />
         <activity
             android:name=".LocalRelaunchSampleActivity"
             android:configChanges="locale|layoutDirection|screenLayout"

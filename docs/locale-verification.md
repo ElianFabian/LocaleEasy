@@ -4,6 +4,8 @@ This report records verification runs from 2026-11-05 through 2026-11-28.
 
 ## Executed checks
 
+The [AppCompat comparison](appcompat-comparison.md) tests translation, state restoration, window transitions, and first WebView creation on API 32 and 36.
+
 ### Catalog fallback, locale snapshots, and WebView navigation
 
 On API 35 with German as the only device language and English as the catalog default, the sync build refreshed the activity and application resources in both directions between the explicit German choice and Follow system. The same test cleared Android's choice while the activity was stopped and confirmed the fallback after resuming. The local build passed the re-entrant snapshot collector and the Compose picker test for applying an ordered selection and returning to Follow system.
