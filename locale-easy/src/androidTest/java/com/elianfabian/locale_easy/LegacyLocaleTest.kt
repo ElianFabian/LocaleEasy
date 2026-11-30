@@ -159,6 +159,37 @@ class LegacyLocaleTest {
 	}
 
 	@Test
+	@androidx.test.filters.SdkSuppress(minSdkVersion = 24)
+	fun earlyWebViewRepairPreservesWindowActivityFactory() {
+		ActivityScenario.launch(LegacyLocaleFixtureActivity::class.java).use { scenario ->
+			scenario.onActivity { activity ->
+				val view = inflate(activity.layoutInflater, R.layout.locale_easy_factory_fixture, null)
+				assertTrue(view is DebugWebViewSubclass)
+				assertEquals(1, activity.webViewFactoryCalls)
+				(view as DebugWebViewSubclass).destroy()
+			}
+		}
+	}
+
+	@Test
+	fun regionalOnlyTranslationsResolveToReadableResourcesInFollowSystem() {
+		val catalog = LocaleCatalog(Locale.GERMAN, listOf(Locale.UK, Locale.FRANCE))
+		for ((device, translation, marker) in listOf(
+			Triple(Locale.US, Locale.UK, "English"),
+			Triple(Locale.CANADA_FRENCH, Locale.FRANCE, "Français"),
+		)) {
+			val following = LocaleState(LocalePreference.FollowSystem, listOf(device), catalog)
+			assertEquals(listOf(device), following.systemLocaleList)
+			assertEquals(listOf(translation), following.effectiveLocaleList)
+			val context = api.localizedContext(instrumentation.targetContext, following.effectiveLocaleList)
+			assertEquals(marker, context.getString(R.string.locale_easy_regional_marker))
+		}
+		assertEquals(listOf(Locale.UK, Locale.FRANCE), catalog.resolveSystemLocales(
+			listOf(Locale.US, Locale.UK, Locale.CANADA_FRENCH),
+		))
+	}
+
+	@Test
 	fun legacyAndModernLanguageTagsResolveToTheSamePreference() {
 		instrumentation.runOnMainSync {
 			for ((legacy, modern) in listOf("iw-IL" to "he-IL", "in-ID" to "id-ID", "ji" to "yi")) {

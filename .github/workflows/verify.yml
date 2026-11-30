@@ -1,0 +1,35 @@
+name: Verify LocaleEasy
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Verify runtime, plugin and sample
+        run: bash gradlew :locale-easy:testDebugUnitTest :locale-easy:assembleRelease :locale-easy-gradle:test :app:assembleDebug :app:lintRelease
+  device:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        api: [21, 24]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Enable KVM
+        run: sudo chmod a+rw /dev/kvm
+      - name: Run resource and window factory regressions
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86
+          target: google_apis
+          script: bash gradlew :locale-easy:connectedDebugAndroidTest

@@ -24,9 +24,13 @@ public class LocaleCatalog internal constructor(
 
 	internal fun resolveSystemLocales(systemLocales: List<Locale>): List<Locale> {
 		val fallback = defaultLocale ?: return systemLocales
-		return systemLocales.filter { desired ->
-			supportedLocales.any { supported -> LocaleListCompat.matchesLanguageAndScript(supported, desired) }
-		}.ifEmpty { listOf(fallback) }
+		return systemLocales.mapNotNull { desired ->
+			val matches = supportedLocales.filter { LocaleListCompat.matchesLanguageAndScript(it, desired) }
+			// A language-wide translation can serve the user's region and formatting preferences.
+			// With only regional translations, request an actual packaged region even on Android 5.
+			if (matches.any { it.country.isEmpty() || it.country == desired.country }) desired
+			else matches.firstOrNull()
+		}.distinct().ifEmpty { listOf(fallback) }
 	}
 
 	internal companion object {

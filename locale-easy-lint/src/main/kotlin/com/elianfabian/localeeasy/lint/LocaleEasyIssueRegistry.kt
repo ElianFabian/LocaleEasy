@@ -15,6 +15,7 @@ class LocaleEasyIssueRegistry : IssueRegistry() {
 			InstrumentationDetector.WEB_VIEW_LOAD,
 			InstrumentationDetector.FRAGMENT_LAYOUT,
 			ManualIntegrationDetector.ACTIVITY_CONTEXT,
+			ManualIntegrationDetector.ALL_ACTIVITY_CONTEXTS,
 			ManualIntegrationDetector.WEB_VIEW_CREATION,
 			ManualIntegrationDetector.WEB_VIEW_INFLATION,
 		)

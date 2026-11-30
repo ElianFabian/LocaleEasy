@@ -1,6 +1,12 @@
 # LocaleEasy verification report
 
-This report records verification runs from 2026-11-05 through 2026-11-28.
+This report records verification runs starting on 2026-11-05.
+
+## Regional fallback and activity integration
+
+On API 21 and 24, a standalone consumer of the release AAR followed an en-US device with German base resources and only en-GB English resources. Its effective list contained en-GB and its activity returned the English string. The runtime regression test also resolved fr-CA to fr-FR and read the French string on both devices. An explicit fr-CA lookup bypassed the catalog and used Android's native fallback, which returned German on API 21 and French on API 24.
+
+On API 24 both original and instrumented window inflation returned the subclass supplied by the activity, with one factory callback per inflation. The sample also kept the same activity instance when switching between FollowSystem and the equivalent explicit list with a catalog. AppCompat content, merge layouts and fragment layout tests passed. The packaged lint reported missing manual integration in an external consumer when the all-activities check was enabled.
 
 ## Executed checks
 

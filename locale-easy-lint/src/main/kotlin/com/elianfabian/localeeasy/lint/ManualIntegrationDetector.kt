@@ -36,7 +36,7 @@ import org.jetbrains.uast.toUElementOfType
 import org.jetbrains.uast.visitor.AbstractUastVisitor
 
 class ManualIntegrationDetector : Detector(), SourceCodeScanner {
-	override fun getApplicableUastTypes() = listOf(UCallExpression::class.java)
+	override fun getApplicableUastTypes() = listOf(UCallExpression::class.java, UClass::class.java)
 
 	override fun createUastHandler(context: JavaContext): UElementHandler? {
 		if (context.isTestSource) return null
@@ -64,13 +64,21 @@ class ManualIntegrationDetector : Detector(), SourceCodeScanner {
 		val layouts = WebViewLayoutResources(context)
 		val activitiesReported = mutableSetOf<PsiClass>()
 		return object : UElementHandler() {
+			override fun visitClass(node: UClass) {
+				if ("ACTIVITIES" !in flags && context.isEnabled(ALL_ACTIVITY_CONTEXTS)) {
+					checkActivity(context, node, activitiesReported, ALL_ACTIVITY_CONTEXTS)
+				}
+			}
+
 			override fun visitCallExpression(node: UCallExpression) {
 				val name = node.methodName
 				val constructor = node.kind == UastCallKind.CONSTRUCTOR_CALL
 				if (!constructor && name !in PREFERENCE_METHODS && name != "inflate" && name != "setContentView") return
 				val method = node.resolve() ?: return
 				if (name in PREFERENCE_METHODS && "ACTIVITIES" !in flags && usesLocaleEasy(method)) {
-					checkActivity(context, node, activitiesReported)
+					val activity = generateSequence(node.uastParent) { it.uastParent }
+						.filterIsInstance<UClass>().firstOrNull() ?: return
+					checkActivity(context, activity, activitiesReported, ACTIVITY_CONTEXT)
 					return
 				}
 				if (constructor && isType(context, method.containingClass, WEB_VIEW)) {
@@ -138,9 +146,7 @@ class ManualIntegrationDetector : Detector(), SourceCodeScanner {
 		}
 	}
 
-	private fun checkActivity(context: JavaContext, node: UCallExpression, activitiesReported: MutableSet<PsiClass>) {
-		val activity = generateSequence(node.uastParent) { it.uastParent }.filterIsInstance<UClass>().firstOrNull()
-			?: return
+	private fun checkActivity(context: JavaContext, activity: UClass, activitiesReported: MutableSet<PsiClass>, issue: Issue) {
 		val type = activity.javaPsi
 		if (!isType(context, type, ACTIVITY) || !activitiesReported.add(type)) return
 		val overrides = type.findMethodsByName("attachBaseContext", true)
@@ -156,8 +162,8 @@ class ManualIntegrationDetector : Detector(), SourceCodeScanner {
 		}
 		if (overrides.any { it.containingClass != type && it.hasModifierProperty(PsiModifier.FINAL) }) return
 		context.report(
-			ACTIVITY_CONTEXT, activity, context.getNameLocation(activity),
-			"This Activity changes the LocaleEasy preference. To apply it to this Activity's resources, " +
+			issue, activity, context.getNameLocation(activity),
+			"To apply the LocaleEasy preference to this Activity's resources, " +
 				"pass `LocaleEasy.getInstance().localizedContext(base)` to `super.attachBaseContext(...)`, " +
 				"or enable `instrumentActivities`."
 		)
@@ -242,6 +248,12 @@ class ManualIntegrationDetector : Detector(), SourceCodeScanner {
 			id, title, explanation, Category.I18N, 3, Severity.INFORMATIONAL,
 			Implementation(ManualIntegrationDetector::class.java, Scope.JAVA_FILE_SCOPE),
 		)
+
+		@JvmField
+		val ALL_ACTIVITY_CONTEXTS = issue(
+			"LocaleEasyCheckAllActivityContexts", "Check manual localization of all activities",
+			"Checks Activity declarations even when a ViewModel or another component changes the language."
+		).setEnabledByDefault(false)
 
 		@JvmField
 		val ACTIVITY_CONTEXT = issue(

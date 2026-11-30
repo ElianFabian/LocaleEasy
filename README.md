@@ -18,7 +18,7 @@ Add the runtime dependency to the Android app module:
 
 ```kotlin
 dependencies {
-    implementation("com.github.ElianFabian:LocaleEasy:0.2.1")
+    implementation("com.github.ElianFabian:LocaleEasy:0.2.2")
 }
 ```
 
@@ -54,6 +54,10 @@ override fun attachBaseContext(newBase: Context) {
 ```
 
 The optional Gradle plugin inserts the wrap for activities compiled in the application module. Activities supplied directly by other modules can use the manual integration where they are defined. See the [plugin setup and scope](docs/locale-preference-api.md#optional-gradle-integration).
+
+For an activity declared with a separate `android:process`, initialize LocaleEasy in your registered `Application.onCreate()` with `LocaleEasy.install(this)` after `super.onCreate()`. Android runs this callback in each process before attaching its activities. LocaleEasy's observable state is process-local.
+
+If language changes originate in a ViewModel, enable `android.lint.enable.add("LocaleEasyCheckAllActivityContexts")` in the app's Gradle script to check every activity declaration for manual integration.
 
 For WebViews, use [early repair](docs/locale-preference-api.md#optional-webview-repair) when the app creates or inflates the WebView. The [optional navigation fallback](docs/locale-preference-api.md#webview-navigation-fallback) is useful when a dependency creates the WebView and the app calls `loadUrl()`.
 
@@ -129,6 +133,8 @@ fun applyLanguage(language: Locale?) {
 On Android 13+, opting in adopts Android's existing selection, including System default. A stored local preference stays available if you later disable sync. On older versions, LocaleEasy keeps saving and applying the choice locally. With sync enabled, Android handles changes to its locale configuration. LocaleEasy refreshes participating activities when its catalog changes the effective locales and Android's merged list stays identical. If your activity declares that it handles locale changes through `android:configChanges`, its code must update the existing views for those Android configuration changes. Testing previously showed a brief black frame during some framework relaunches. Try both modes with the sample using `./gradlew :app:installDebug` and `./gradlew :app:installDebug -PsampleAndroidLocaleSync=true`. [Recreation investigation](docs/framework-window-handoff-investigation.md)
 
 ### Observe or write the Android choice explicitly
+
+When updating an existing app to enable sync, an empty Android selection takes effect as System default even if the previous app version stored French locally. If your product promises to carry a choice across this upgrade, plan a one-time migration from the previous version's persisted choice. Preserve an existing Android selection and record completion so a later reset to System default survives restart.
 
 Without the manifest opt-in, the choices stay independent. For example, an Italian selection in Android Settings remains Italian after a user selects French in the app. Wrapped activities display French. You can still read or explicitly update the Android choice in either mode.
 

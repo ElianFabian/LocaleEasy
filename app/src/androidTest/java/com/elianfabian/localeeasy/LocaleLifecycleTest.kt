@@ -46,6 +46,30 @@ class LocaleLifecycleTest {
 		main { api.followSystem() }; instrumentation.waitForIdleSync()
 	}
 
+	@Test
+	fun changingPreferenceWithIdenticalCatalogLocalesRetainsActivity() {
+		assumeTrue((Build.VERSION.SDK_INT < 33 || !BuildConfig.ANDROID_LOCALE_SYNC) && api.localeCatalog.defaultLocale != null)
+		ActivityScenario.launch(AutomaticPlainLocaleActivity::class.java).use { scenario ->
+			lateinit var original: AutomaticPlainLocaleActivity
+			val locales = api.effectiveLocaleList.value
+			scenario.onActivity {
+				original = it
+				api.setAppLocaleList(locales)
+			}
+			instrumentation.waitForIdleSync()
+			scenario.onActivity {
+				assertSame(original, it)
+				assertEquals(LocalePreference.AppLocales(locales), api.preference.value)
+				api.followSystem()
+			}
+			instrumentation.waitForIdleSync()
+			scenario.onActivity {
+				assertSame(original, it)
+				assertEquals(LocalePreference.FollowSystem, api.preference.value)
+			}
+		}
+	}
+
 	@After
 	fun cleanup() {
 		main { api.followSystem() }; instrumentation.waitForIdleSync()

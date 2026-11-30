@@ -46,7 +46,8 @@ internal class AndroidLocaleEasy(
 	private val _activities = IdentityHashMap<Activity, ActivityState>()
 	private val _pendingUpdates = ArrayDeque<() -> Unit>()
 	private var _applyingUpdates = false
-	private val _syncAndroidAppLocales = Build.VERSION.SDK_INT >= 33 &&
+	// The host chooses sync in its manifest. Revisit public access if a reusable picker needs to describe that choice.
+	private val isAndroidAppLocaleSyncEnabled = Build.VERSION.SDK_INT >= 33 &&
 		application.packageManager.getApplicationInfo(application.packageName, PackageManager.GET_META_DATA)
 			.metaData?.getBoolean(SYNC_ANDROID_APP_LOCALES) == true
 
@@ -76,8 +77,8 @@ internal class AndroidLocaleEasy(
 	init {
 		checkMainThread()
 		// Normalize existing storage without recording the fresh-install system default as a choice.
-		if (!_syncAndroidAppLocales && hasSavedPreference()) persist(preference.value)
-		if (_syncAndroidAppLocales) rememberAndroidSelection(_localeState.value)
+		if (!isAndroidAppLocaleSyncEnabled && hasSavedPreference()) persist(preference.value)
+		if (isAndroidAppLocaleSyncEnabled) rememberAndroidSelection(_localeState.value)
 		applyApplicationLocales(_localeState.value)
 		application.registerActivityLifecycleCallbacks(this)
 		application.registerComponentCallbacks(this)
@@ -97,7 +98,7 @@ internal class AndroidLocaleEasy(
 		val selection = LocalePreference.AppLocales(listOf(locale))
 		applyUpdate {
 			if (hasSavedPreference()) return@applyUpdate
-			if (_syncAndroidAppLocales && Build.VERSION.SDK_INT >= 33) {
+			if (isAndroidAppLocaleSyncEnabled && Build.VERSION.SDK_INT >= 33) {
 				if (!_preferences.getBoolean(KEY_ANDROID_PREFERENCE_SEEN, false) &&
 					Api33.selectedAppLocales(application).isEmpty()
 				) {
@@ -112,7 +113,7 @@ internal class AndroidLocaleEasy(
 		checkMainThread()
 		val selection = preference.immutableCopy()
 		applyUpdate {
-			if (_syncAndroidAppLocales && Build.VERSION.SDK_INT >= 33) {
+			if (isAndroidAppLocaleSyncEnabled && Build.VERSION.SDK_INT >= 33) {
 				val locales = (selection as? LocalePreference.AppLocales)?.locales.orEmpty()
 				applyAndroidPreference(locales)
 			}
@@ -142,7 +143,7 @@ internal class AndroidLocaleEasy(
 	override fun localizedContext(base: Context): Context {
 		val cached = _localeState.value
 		// Android can attach a replacement activity before the locale callback publishes state.
-		val current = if (_syncAndroidAppLocales) readLocaleState(cached.preference, cached.androidSupportedLocaleList)
+		val current = if (isAndroidAppLocaleSyncEnabled) readLocaleState(cached.preference, cached.androidSupportedLocaleList)
 		else cached
 		val locales = current.effectiveLocaleList
 		val existing = base.localeEasyWrapper()
@@ -156,7 +157,7 @@ internal class AndroidLocaleEasy(
 		}
 
 		val useBase = baseMatches && existing?.overridesLocales != true
-			&& (if (_syncAndroidAppLocales) !current.usesCatalogLocales
+			&& (if (isAndroidAppLocaleSyncEnabled) !current.usesCatalogLocales
 		else (
 			current.preference == LocalePreference.FollowSystem && localeCatalog.defaultLocale == null
 				&& current.selectedAndroidAppLocaleList.isNullOrEmpty()
@@ -218,7 +219,7 @@ internal class AndroidLocaleEasy(
 		if (Api33.selectedAppLocales(application) != locales) {
 			Api33.setAppLocales(application, locales)
 		}
-		if (_syncAndroidAppLocales) {
+		if (isAndroidAppLocaleSyncEnabled) {
 			_preferences.edit {
 				putBoolean(KEY_ANDROID_PREFERENCE_SEEN, true)
 				if (initialLocale != null) putString(KEY_INITIAL_APP_LOCALE, initialLocale.toLanguageTag())
@@ -248,7 +249,7 @@ internal class AndroidLocaleEasy(
 			val current = _localeState.value
 			val next = readLocaleState(current.preference)
 
-			if (_syncAndroidAppLocales) publishSyncedState(current, next)
+			if (isAndroidAppLocaleSyncEnabled) publishSyncedState(current, next)
 			else {
 				applyApplicationLocales(next)
 				_localeState.value = next
@@ -275,7 +276,7 @@ internal class AndroidLocaleEasy(
 			activityState.started = true
 
 			if (
-				!_syncAndroidAppLocales
+				!isAndroidAppLocaleSyncEnabled
 				&& activityState.selection == LocalePreference.FollowSystem
 				&& current.preference == LocalePreference.FollowSystem
 				&& !activityState.overridesLocales
@@ -296,9 +297,9 @@ internal class AndroidLocaleEasy(
 		if (Build.VERSION.SDK_INT >= 33) {
 			val next = readLocaleState(
 				current.preference,
-				systemLocales = if (_syncAndroidAppLocales) readSystemLocales() else current.systemLocaleList,
+				systemLocales = if (isAndroidAppLocaleSyncEnabled) readSystemLocales() else current.systemLocaleList,
 			)
-			if (_syncAndroidAppLocales) publishSyncedState(current, next)
+			if (isAndroidAppLocaleSyncEnabled) publishSyncedState(current, next)
 			else _localeState.value = next
 		}
 	}
@@ -359,12 +360,15 @@ internal class AndroidLocaleEasy(
 
 	private fun ActivityState.needsRefresh(): Boolean {
 		val current = _localeState.value
-		if (_syncAndroidAppLocales) {
+		if (isAndroidAppLocaleSyncEnabled) {
 			// Android owns locale relaunches when its merged list changes. A change that
 			// only affects LocaleEasy's catalog resolution has no framework relaunch.
 			return androidResourceLocales == current.androidResourceLocales && locales != current.effectiveLocaleList
 		}
-		return selection != current.preference || locales != current.effectiveLocaleList
+		// With a catalog, both FollowSystem and an explicit choice use a pinned context.
+		// The catalog will still schedule a refresh when a later system change resolves differently.
+		return locales != current.effectiveLocaleList ||
+			(selection != current.preference && !(overridesLocales && localeCatalog.defaultLocale != null))
 	}
 
 	private class ActivityState(
@@ -412,7 +416,7 @@ internal class AndroidLocaleEasy(
 		systemLocales: List<Locale> = readSystemLocales(),
 	): LocaleState {
 		val androidSelection = if (Build.VERSION.SDK_INT >= 33) Api33.selectedAppLocales(application) else null
-		val preference = if (_syncAndroidAppLocales) {
+		val preference = if (isAndroidAppLocaleSyncEnabled) {
 			val usableLocales = androidSelection.orEmpty().filter { parseLocaleTag(it.toLanguageTag()) == it }
 			if (usableLocales.isEmpty()) LocalePreference.FollowSystem else LocalePreference.AppLocales(usableLocales)
 		}
@@ -426,7 +430,7 @@ internal class AndroidLocaleEasy(
 				Api33.supportedLocales(application)
 			}
 			else AndroidSupportedLocales.Unsupported,
-			syncAndroidAppLocales = _syncAndroidAppLocales,
+			syncAndroidAppLocales = isAndroidAppLocaleSyncEnabled,
 		)
 	}
 
@@ -434,7 +438,7 @@ internal class AndroidLocaleEasy(
 		// When Android's merged list is unchanged, remove an old catalog override ourselves.
 		val restoreAndroidLocales = previous?.usesCatalogLocales == true &&
 			previous.androidResourceLocales == state.androidResourceLocales
-		if (!_syncAndroidAppLocales || ((state.usesCatalogLocales || restoreAndroidLocales) &&
+		if (!isAndroidAppLocaleSyncEnabled || ((state.usesCatalogLocales || restoreAndroidLocales) &&
 				configurationLocales(application.resources.configuration) != state.effectiveLocaleList)
 		) {
 			updateResources(application, state.effectiveLocaleList)

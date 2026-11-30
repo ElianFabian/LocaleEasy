@@ -66,7 +66,8 @@ public interface LocaleEasy {
 
 	/**
 	 * The ordered locales used to resolve localized resources. [LocalePreference.FollowSystem]
-	 * uses [systemLocaleList], filtered by [localeCatalog] when configured, with its default
+	 * resolves [systemLocaleList] through [localeCatalog] when configured. A regional-only
+	 * translation can supply a different region of the same language and script, with the catalog default
 	 * as fallback if none match. [LocalePreference.AppLocales] uses the selected list and,
 	 * in Android sync mode, appends device locales as fallbacks without duplicates.
 	 * On API 21–23 only the first locale is applied to resources. Android resolves each

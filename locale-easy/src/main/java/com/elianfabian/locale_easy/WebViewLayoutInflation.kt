@@ -2,7 +2,9 @@
 
 package com.elianfabian.locale_easy
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.os.Build
 import android.os.Looper
 import android.util.AttributeSet
@@ -45,8 +47,17 @@ private fun withWebViewRepair(inflater: LayoutInflater): LayoutInflater {
 		return inflater
 	}
 	val clone = inflater.cloneInContext(inflater.context)
-	clone.factory2 = WebViewRepairFactory(clone.factory, clone.factory2, clone.filter)
+	clone.factory2 = WebViewRepairFactory(clone.factory, clone.factory2, clone.filter, inflater.windowActivity())
 	return clone
+}
+
+private fun LayoutInflater.windowActivity(): Activity? {
+	var host = context
+	while (host is ContextWrapper) {
+		if (host is Activity) return host.takeIf { it.layoutInflater === this }
+		host = host.baseContext
+	}
+	return null
 }
 
 /**
@@ -58,6 +69,7 @@ private class WebViewRepairFactory(
 	private val existingFactory: LayoutInflater.Factory?,
 	private val existingFactory2: LayoutInflater.Factory2?,
 	private val filter: LayoutInflater.Filter?,
+	private val windowActivity: Activity?,
 ) : LayoutInflater.Factory2 {
 	override fun onCreateView(parent: View?, name: String, context: Context, attrs: AttributeSet): View? {
 		val webViewClass = resolveWebViewClass(name, context) ?: return null
@@ -65,7 +77,8 @@ private class WebViewRepairFactory(
 		val view = when (val factory = existingFactory2) {
 			null -> existingFactory?.onCreateView(name, context, attrs)
 			else -> factory.onCreateView(parent, name, context, attrs)
-		} ?: if (filter?.onLoadClass(webViewClass) == false) {
+		} ?: windowActivity?.takeUnless { it === existingFactory2 }?.onCreateView(parent, name, context, attrs)
+		?: if (filter?.onLoadClass(webViewClass) == false) {
 			return null
 		}
 		else if (webViewClass == WebView::class.java) {
