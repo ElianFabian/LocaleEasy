@@ -219,11 +219,13 @@ public interface LocaleEasy {
 
 		/**
 		 * Install LocaleEasy for the current process. AndroidX Startup calls this by default.
-		 * If automatic initialization is disabled, call from `Application.onCreate()` with
-		 * the application context. Repeated main-thread calls retain the existing instance.
+		 * Activity instrumentation can call this when attaching the first activity in a process.
+		 * Call from `Application.onCreate()` if your code needs the instance before then and
+		 * AndroidX Startup has not installed it. Repeated main-thread calls retain the existing instance.
 		 *
 		 * @see getInstance
 		 */
+		// Activity instrumentation calls this before obtaining the localized context.
 		@MainThread
 		public fun install(context: Context) {
 			checkMainThread()

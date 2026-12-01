@@ -37,6 +37,10 @@
             android:name=".AutomaticPlainLocaleActivity"
             android:exported="false" />
         <activity
+            android:name=".AutomaticSecondaryProcessActivity"
+            android:exported="false"
+            android:process=":locale_preview" />
+        <activity
             android:name=".AutomaticAppCompatLocaleActivity"
             android:exported="false" />
         <activity

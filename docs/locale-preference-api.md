@@ -102,7 +102,7 @@ The companion plugin generates BCP 47 language tags in the app's `BuildConfig`. 
 ```kotlin
 plugins {
     id("com.android.application")
-    id("io.github.elianfabian.localeeasy") version "0.2.1"
+    id("io.github.elianfabian.localeeasy") version "0.2.2"
 }
 
 localeEasyLocales {
@@ -162,7 +162,7 @@ Apply the LocaleEasy Gradle plugin in the application module and enable `instrum
 ```kotlin
 plugins {
     id("com.android.application")
-    id("io.github.elianfabian.localeeasy") version "0.2.1"
+    id("io.github.elianfabian.localeeasy") version "0.2.2"
 }
 
 localeEasyLocales {
@@ -172,7 +172,9 @@ localeEasyLocales {
 
 The option defaults to `false`. It inserts the `localizedContext()` call when the app is compiled. Existing `attachBaseContext()` methods are preserved, and subclasses inherit the integration through their normal call to `super`. Code before the superclass call runs first. LocaleEasy carries forward public resource configuration differences it can observe, such as custom night mode or font scale. When creating a configuration context, it treats values equal to the inherited configuration as inherited, since Android exposes the resolved values. The automatic option works without a configured default language or a generated XML catalog.
 
-Instrumentation applies to classes compiled in the application module. Activities provided directly by another module or dependency can use manual integration in their own code. If an external superclass has a final `attachBaseContext()`, the plugin skips that hierarchy with a build warning. LocaleEasy must be initialized before the first activity starts, which AndroidX Startup handles by default.
+Instrumentation applies to classes compiled in the application module. Activities provided directly by another module or dependency can use manual integration in their own code. If an external superclass has a final `attachBaseContext()`, the plugin skips that hierarchy with a build warning.
+
+Starting with version 0.2.2, the plugin also initializes LocaleEasy immediately before wrapping the base context. Both steps use `instrumentActivities`. The first instrumented activity in a secondary process can start without an explicit `install()` call. AndroidX Startup can still initialize the default process earlier. Keep that earlier initialization or call `install()` explicitly if code uses LocaleEasy before the first instrumented activity, including in `Application.onCreate()` or before calling `super.attachBaseContext()`. With an earlier plugin or manual integration, initialize secondary processes explicitly. In local mode, live preference changes are scoped to the process that makes them.
 
 The sample enables activity instrumentation in `app/build.gradle.kts`. Its main and XML sample activities use the plugin to supply their localized contexts.
 

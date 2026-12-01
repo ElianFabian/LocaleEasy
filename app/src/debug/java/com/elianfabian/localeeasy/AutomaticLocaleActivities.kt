@@ -5,7 +5,26 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.Configuration
 import android.os.Bundle
+import android.os.Process
+import android.os.ResultReceiver
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.os.ConfigurationCompat
+import com.elianfabian.locale_easy.LocaleEasy
+
+class AutomaticSecondaryProcessActivity : Activity() {
+	override fun onCreate(savedInstanceState: Bundle?) {
+		super.onCreate(savedInstanceState)
+		val locales = LocaleEasy.getInstance()
+		@Suppress("DEPRECATION")
+		val receiver = intent.getParcelableExtra<ResultReceiver>("receiver")
+		receiver?.send(RESULT_OK, Bundle().apply {
+			putInt("pid", Process.myPid())
+			putString("locale", ConfigurationCompat.getLocales(resources.configuration)[0]?.toLanguageTag())
+			putString("effectiveLocale", locales.effectiveLocaleList.value.first().toLanguageTag())
+		})
+		finish()
+	}
+}
 
 class AutomaticPlainLocaleActivity : Activity() {
 	override fun attachBaseContext(newBase: Context) {

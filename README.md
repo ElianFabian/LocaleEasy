@@ -22,7 +22,7 @@ dependencies {
 }
 ```
 
-For the optional Gradle integration, add the Plugin Portal to `pluginManagement.repositories`. Use plugin `io.github.elianfabian.localeeasy` version `0.2.1` once it is listed. Plugin versions below `0.2.0` can generate calls to WebView hooks removed from the runtime. The plugin is tested with AGP 9.2.1. [Gradle integration options](docs/locale-preference-api.md#optional-gradle-integration)
+For the optional Gradle integration, add the Plugin Portal to `pluginManagement.repositories`. Use plugin `io.github.elianfabian.localeeasy` version `0.2.2` once it is listed. Plugin versions below `0.2.0` can generate calls to WebView hooks removed from the runtime. The plugin is tested with AGP 9.2.1. [Gradle integration options](docs/locale-preference-api.md#optional-gradle-integration)
 
 ## Try it in this checkout
 
@@ -55,7 +55,7 @@ override fun attachBaseContext(newBase: Context) {
 
 The optional Gradle plugin inserts the wrap for activities compiled in the application module. Activities supplied directly by other modules can use the manual integration where they are defined. See the [plugin setup and scope](docs/locale-preference-api.md#optional-gradle-integration).
 
-For an activity declared with a separate `android:process`, initialize LocaleEasy in your registered `Application.onCreate()` with `LocaleEasy.install(this)` after `super.onCreate()`. Android runs this callback in each process before attaching its activities. LocaleEasy's observable state is process-local.
+Starting with plugin 0.2.2, activity instrumentation initializes LocaleEasy when the first instrumented activity attaches in each process, including activities with a separate `android:process`. If you integrate activities manually or use an earlier plugin, call `LocaleEasy.install(this)` from your registered `Application.onCreate()` in secondary processes. Initialize there as well if your app needs LocaleEasy before any instrumented activity attaches. LocaleEasy's observable state is process-local.
 
 If language changes originate in a ViewModel, enable `android.lint.enable.add("LocaleEasyCheckAllActivityContexts")` in the app's Gradle script to check every activity declaration for manual integration.
 
@@ -166,4 +166,4 @@ Use `setSelectedAndroidAppLocale(locale)` for one language or `setSelectedAndroi
 
 ## Publish the Gradle plugin
 
-Set `GRADLE_PUBLISH_KEY` and `GRADLE_PUBLISH_SECRET` in the repository's Actions secrets. Tag the plugin release with a tag such as `plugin-0.2.1`, then run the Publish Gradle plugin workflow from `main` and enter `0.2.1`. The workflow checks that the tag matches the plugin version, runs the plugin tests and submits the plugin to the Portal. [Actions secrets](https://github.com/ElianFabian/LocaleEasy/settings/secrets/actions) · [Publish Gradle plugin](https://github.com/ElianFabian/LocaleEasy/actions/workflows/publish-plugin.yml)
+Set `GRADLE_PUBLISH_KEY` and `GRADLE_PUBLISH_SECRET` in the repository's Actions secrets. Tag the plugin release with a tag such as `plugin-0.2.2`, then run the Publish Gradle plugin workflow from `main` and enter `0.2.2`. The workflow checks that the tag matches the plugin version, runs the plugin tests and submits the plugin to the Portal. [Actions secrets](https://github.com/ElianFabian/LocaleEasy/settings/secrets/actions) · [Publish Gradle plugin](https://github.com/ElianFabian/LocaleEasy/actions/workflows/publish-plugin.yml)

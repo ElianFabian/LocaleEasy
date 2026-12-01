@@ -370,6 +370,11 @@ abstract class InstrumentClasses : DefaultTask() {
 
 		private fun wrapContext(method: MethodVisitor) {
 			// Keep the activity receiver under the context argument for the original super call.
+			method.visitInsn(Opcodes.DUP)
+			readCompanion(method)
+			method.visitInsn(Opcodes.SWAP)
+			method.visitMethodInsn(Opcodes.INVOKEVIRTUAL, COMPANION, "install", "($CONTEXT)V", false)
+
 			readCompanion(method)
 			method.visitMethodInsn(Opcodes.INVOKEVIRTUAL, COMPANION, "getInstance", "()L$LOCALE_EASY;", false)
 			method.visitInsn(Opcodes.SWAP)

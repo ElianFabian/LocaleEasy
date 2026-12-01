@@ -14,7 +14,10 @@ abstract class LocaleCatalogExtension {
 	/** Generate the runtime XML catalog for follow-system fallback. Defaults to `false`. */
 	abstract val generateFallbackCatalog: Property<Boolean>
 
-	/** Wrap the base context of activities compiled in the app module. Defaults to `false`. */
+	/**
+	 * Install LocaleEasy if needed in the activity's process and wrap its base context.
+	 * Applies to activities compiled in the app module. Defaults to `false`.
+	 */
 	abstract val instrumentActivities: Property<Boolean>
 
 	/**
