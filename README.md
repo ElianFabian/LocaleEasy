@@ -4,17 +4,21 @@ LocaleEasy is an Android library for changing the app language and observing the
 
 Apps consuming the runtime AAR need Android `compileSdk` 35 or higher. The AAR uses Kotlin 1.9 language and API settings, with a consumer build verified on Kotlin 1.8.22 and 1.9.24. The sample builds with Kotlin 2.2.10. See the [compatibility checks](docs/locale-verification.md#kotlin-consumer-compatibility).
 
-## Install
+## Install the library
 
-Add JitPack to `dependencyResolutionManagement.repositories` in `settings.gradle.kts` alongside Google's repository and Maven Central:
+In `settings.gradle.kts`, add JitPack to your existing dependency repositories.
 
 ```kotlin
-maven("https://jitpack.io") {
-    content { includeModule("com.github.ElianFabian", "LocaleEasy") }
+dependencyResolutionManagement {
+    repositories {
+        google()
+        mavenCentral()
+        maven("https://jitpack.io")
+    }
 }
 ```
 
-Add the runtime dependency to the Android app module:
+In `app/build.gradle.kts`, add the runtime dependency.
 
 ```kotlin
 dependencies {
@@ -22,7 +26,23 @@ dependencies {
 }
 ```
 
-For the optional Gradle integration, add the Plugin Portal to `pluginManagement.repositories`. Use plugin `io.github.elianfabian.localeeasy` version `0.2.2` once it is listed. Plugin versions below `0.2.0` can generate calls to WebView hooks removed from the runtime. The plugin is tested with AGP 9.2.1. [Gradle integration options](docs/locale-preference-api.md#optional-gradle-integration)
+## Add the Gradle plugin (optional)
+
+If `settings.gradle.kts` already defines `pluginManagement.repositories`, make sure it includes `gradlePluginPortal()`. Gradle uses the Plugin Portal by default when you leave plugin repositories unspecified.
+
+In `app/build.gradle.kts`, add the plugin to your existing `plugins` block and enable activity instrumentation in a separate `localeEasyLocales` block. Keep the runtime dependency from the previous section.
+
+```kotlin
+plugins {
+    id("io.github.elianfabian.localeeasy") version "0.2.2"
+}
+
+localeEasyLocales {
+    instrumentActivities.set(true)
+}
+```
+
+With this option, the plugin sets up localization for activities compiled in the app module. Use the [manual activity setup](#integrate-activities) if you skip the plugin. The plugin is tested with AGP 9.2.1. [Gradle Plugin Portal](https://plugins.gradle.org/plugin/io.github.elianfabian.localeeasy/0.2.2) · [Gradle integration options](docs/locale-preference-api.md#optional-gradle-integration)
 
 ## Try it in this checkout
 

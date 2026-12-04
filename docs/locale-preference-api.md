@@ -128,7 +128,7 @@ While following the system, LocaleEasy matches device languages and scripts in s
 
 With Android sync enabled, changing between an explicit selection and Follow system can leave Android's merged locale list identical while changing LocaleEasy's catalog resolution. In that case LocaleEasy updates application resources and schedules a refresh of participating activities whose locale list has changed.
 
-The [installation instructions](../README.md#install) list repositories for the runtime and plugin. This checkout resolves the plugin through `pluginManagement.includeBuild("locale-easy-gradle")`. To test a local plugin build in another project, run `./gradlew -p locale-easy-gradle publishToMavenLocal` and add `mavenLocal()` to the consumer's `pluginManagement.repositories`. The plugin is verified with the project's AGP version.
+The [library installation](../README.md#install-the-library) and [plugin setup](../README.md#add-the-gradle-plugin-optional) show where to declare their repositories. This checkout resolves the plugin through `pluginManagement.includeBuild("locale-easy-gradle")`. To test a local plugin build in another project, run `./gradlew -p locale-easy-gradle publishToMavenLocal` and add `mavenLocal()` to the consumer's `pluginManagement.repositories`. The plugin is verified with the project's AGP version.
 
 An app can also supply the catalog directly as `src/main/res/xml/locale_easy_catalog.xml`. The default locale is included in the supported list automatically. List the other languages the app wants to offer.
 
