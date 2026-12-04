@@ -1,8 +1,10 @@
 # LocaleEasy
 
+[![JitPack](https://jitpack.io/v/ElianFabian/LocaleEasy.svg)](https://jitpack.io/#ElianFabian/LocaleEasy)
+
 LocaleEasy is an Android library for changing the app language and observing the user preference, device languages and effective locales. The runtime supports Android 5.0 (API 21) and later. The sample includes Compose, XML activities, fragments and WebView.
 
-Apps consuming the runtime AAR need Android `compileSdk` 35 or higher. The AAR uses Kotlin 1.9 language and API settings, with a consumer build verified on Kotlin 1.8.22 and 1.9.24. The sample builds with Kotlin 2.2.10. See the [compatibility checks](docs/locale-verification.md#kotlin-consumer-compatibility).
+Apps consuming the runtime AAR need Android `compileSdk` 35 or higher. The sample uses the runtime with Kotlin 2.2.10. Separate consumer builds were verified with Kotlin 1.8.22 and 1.9.24. The runtime AAR uses Kotlin 1.9 language and API settings. See the [compatibility checks](docs/locale-verification.md#kotlin-consumer-compatibility).
 
 ## Install the library
 
