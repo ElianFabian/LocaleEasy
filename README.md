@@ -44,6 +44,21 @@ localeEasyLocales {
 
 With this option, the plugin sets up localization for activities compiled in the app module. Use the [manual activity setup](#integrate-activities) if you skip the plugin. The plugin is tested with AGP 9.2.1. [Gradle Plugin Portal](https://plugins.gradle.org/plugin/io.github.elianfabian.localeeasy/0.2.2) · [Gradle integration options](docs/locale-preference-api.md#optional-gradle-integration)
 
+### Plugin options
+
+| Option | Default | When to use it |
+| --- | --- | --- |
+| `instrumentActivities` | `false` | Initialize LocaleEasy in each process when its first instrumented activity attaches and localize activity contexts. |
+| `defaultLanguage` | Reads `unqualifiedResLocale` from `res/resources.properties` when available | Declare the language of unqualified `res/values/` resources directly in Gradle. |
+| `generateFallbackCatalog` | `false` | Generate the runtime XML catalog that LocaleEasy uses in Follow System mode. |
+| `instrumentWebViewCreation` | `false` | Repair application resource locales as soon as a WebView is created through a covered constructor or XML inflation path. |
+| `instrumentWebViewInflation` | `false` | Repair application resource locales after a supported layout inflation call returns. |
+| `instrumentWebViewLoads` | `false` | Repair application resource locales before supported navigation calls, for example when an SDK creates the WebView and the app calls `loadUrl()`. |
+| `webViewContentViewActivities` | Empty set | Opt specific activities into early repair for supported `setContentView(layoutId)` calls in `onCreate()`. Use fully qualified activity names and enable `instrumentWebViewCreation`. |
+| `showInstrumentationHints` | `true` | Set to `false` to hide the informational Android Lint messages about automatic rewrites. |
+
+See the guide for [catalog settings](docs/locale-preference-api.md#optional-gradle-language-catalog) and [WebView examples](docs/locale-preference-api.md#optional-webview-repair).
+
 ## Try it in this checkout
 
 Open the root project in Android Studio or run `./gradlew :app:assembleDebug`. The sample uses `implementation(project(":locale-easy"))` and applies the optional activity plugin. See the [integration guide](docs/locale-preference-api.md) for the Gradle and AndroidX Startup setup.
