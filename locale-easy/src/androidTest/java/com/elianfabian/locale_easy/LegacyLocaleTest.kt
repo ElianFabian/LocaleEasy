@@ -122,11 +122,27 @@ class LegacyLocaleTest {
 	}
 
 	@Test
-	fun explicitLocaleListFallsBackThroughAndroid() {
+	fun explicitLocaleListCanSelectTheNextSupportedLanguage() {
 		val base = instrumentation.targetContext.applicationContext
 		val context = api.localizedContext(base, listOf(Locale.forLanguageTag("qaa"), Locale.FRENCH))
 		val expected = if (Build.VERSION.SDK_INT >= 24) "French fixture" else "English fixture"
 		assertEquals(expected, context.getString(R.string.locale_easy_fixture_label))
+	}
+
+	@Test
+	fun missingTranslationInSelectedLanguageCanUseUnqualifiedResource() {
+		val base = instrumentation.targetContext.applicationContext
+		val frenchThenGerman = api.localizedContext(base, listOf(Locale.FRENCH, Locale.GERMAN))
+
+		assertEquals("French fixture", frenchThenGerman.getString(R.string.locale_easy_fixture_label))
+		assertEquals("English fallback", frenchThenGerman.getString(R.string.locale_easy_partial_translation))
+
+		val german = api.localizedContext(base, Locale.GERMAN)
+		assertEquals("Deutsch", german.getString(R.string.locale_easy_partial_translation))
+
+		val unsupportedThenGerman = api.localizedContext(base, listOf(Locale.forLanguageTag("qaa"), Locale.GERMAN))
+		val expected = if (Build.VERSION.SDK_INT >= 24) "Deutsch" else "English fallback"
+		assertEquals(expected, unsupportedThenGerman.getString(R.string.locale_easy_partial_translation))
 	}
 
 	@Test

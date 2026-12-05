@@ -70,8 +70,10 @@ public interface LocaleEasy {
 	 * translation can supply a different region of the same language and script, with the catalog default
 	 * as fallback if none match. [LocalePreference.AppLocales] uses the selected list and,
 	 * in Android sync mode, appends device locales as fallbacks without duplicates.
-	 * On API 21–23 only the first locale is applied to resources. Android resolves each
-	 * resource separately, and existing views can refresh after the flow emits.
+	 * On API 21–23 only the first locale is applied to resources. On newer versions,
+	 * Android can select a later supported locale. A missing translation in the
+	 * selected language can fall back to an unqualified resource, even when a later
+	 * locale has that translation. Existing views can refresh after the flow emits.
 	 *
 	 * @see systemLocaleList
 	 * @see localizedContext
@@ -193,6 +195,7 @@ public interface LocaleEasy {
 	 * Return a context for a one-off resource lookup with [locales] in preference order.
 	 * Repeated locales are ignored after their first occurrence. On API 21–23, Android resources
 	 * use the first locale. This lookup leaves the saved preference and the locale flows unchanged.
+	 * Android applies the same resource selection rules described in [effectiveLocaleList].
 	 *
 	 * @throws IllegalArgumentException if [locales] fails [LocalePreference.AppLocales] validation.
 	 *

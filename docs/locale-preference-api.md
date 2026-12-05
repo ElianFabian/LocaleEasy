@@ -1,6 +1,6 @@
 # Locale preference API
 
-`LocalePreference` describes the user's choice. `effectiveLocaleList` resolves that choice to an ordered locale list. Android may select a supported fallback language when loading individual resources. Activity recreation and view refresh can finish after the locale flows emit.
+`LocalePreference` describes the user's choice. `effectiveLocaleList` resolves that choice to an ordered list for Android's resource selection. Android may select a later supported language. Missing translations can still come from the app's unqualified resources. Activity recreation and view refresh can finish after the locale flows emit.
 
 ```kotlin
 import com.elianfabian.locale_easy.LocaleEasy
@@ -295,6 +295,8 @@ val recipientContext = LocaleEasy.getInstance().localizedContext(
 ```
 
 LocaleEasy keeps the first occurrence of each locale and passes the list to Android for resource resolution on API 24 and later. On API 21–23 it applies only the first locale.
+
+For example, consider an app with an English default, a French title in `values-fr/`, and a message translated only in `values-de/`. With `[fr, de]`, Android can select French and return the English message from `values/`. With `[qaa, de]`, where the app has zero resources for the test language `qaa`, Android 7.0 and 16 selected German in this fixture. Android decides how to resolve a missing resource after choosing the locale configuration. [Android resource resolution](https://developer.android.com/guide/topics/resources/multilingual-support)
 
 The explicit lookup leaves the current preference, activity lifecycle and observable locale state intact. Use the single-argument overload for activity integration.
 

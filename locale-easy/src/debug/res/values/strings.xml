@@ -1,4 +1,5 @@
 <resources>
     <string name="locale_easy_regional_marker">Deutsch</string>
     <string name="locale_easy_fixture_label">English fixture</string>
+    <string name="locale_easy_partial_translation">English fallback</string>
 </resources>

@@ -106,7 +106,7 @@ Use `localizedContext(context)` at the point of use for notifications, workers, 
 | --- | --- |
 | `preference` | The saved language preference, backed by Android when sync is enabled |
 | `localeState` | A snapshot of the related locale properties from one update |
-| `effectiveLocaleList` | Ordered locales for resource resolution. Android resolves the language of individual resources. |
+| `effectiveLocaleList` | Ordered locales LocaleEasy passes to Android. A missing translation can use the unqualified resource even when a later locale has a translation. |
 | `systemLocaleList` | The device's ordered languages, regardless of the app's selection |
 | `localeCatalog` | The resource catalog read at startup. An unconfigured catalog has no default and an empty list. |
 | `initialAppLocale` | The first-run locale applied through `setInitialLocale()`, or null if none was recorded |
